@@ -1,7 +1,8 @@
-// Karttan büyüyen sayfa (geliştirici kararı 2026-10-14: "albüm kapağı olduğu yerden kayıp sayfa öyle
-// açılsın, Apple Music iOS gibi"). Kart basılınca (pointerdown, tıklamadan ~100 ms önce) kapağın
-// ekrandaki yeri kaydedilir; yeni albüm / liste / sanatçı sayfası o yerde ve ölçekte başlayıp yayla tam
-// boyuta büyür, geri dönünce aynı yere küçülür. Yalnızca `transform` + opaklık (GPU'da birleşir).
+// Kapak uçuşu (2026-11-30, geliştirici seçimi "kapak uçar, sayfa dizilir"; eski arayüzdeki sayfanın
+// karttan yayla büyümesinin yerine). Kart basılınca (pointerdown, tıklamadan ~100 ms önce) kapağın
+// ekrandaki yeri ve görseli kaydedilir; yeni albüm / liste sayfası yerinde açılır, yalnızca kapağın kopyası
+// karttan başlıktaki yerine kayar, başlık ve satırlar art arda belirir (CSS `.page--rise`). Geri dönüşte
+// başlık kapağı karttaki yerine uçar. Yalnızca `transform` + opaklık (GPU'da birleşir).
 
 export interface Box {
   x: number
@@ -10,55 +11,44 @@ export interface Box {
   height: number
 }
 
+export interface ZoomOrigin {
+  box: Box
+  /** Kart kapağının yüklü görseli (`currentSrc`); yoksa uçuş olmaz, sayfa yine dizilir. */
+  src: string | null
+}
+
 /** Kayıt bu süreden eskiyse kullanılmaz (kart basılıp başka bir yolla gidildiyse). */
 export const ORIGIN_TTL_MS = 2_000
 
-let pending: { box: Box; at: number } | null = null
+let pending: { origin: ZoomOrigin; at: number } | null = null
 
 export function setZoomOrigin(el: Element, now = performance.now()): void {
   const r = el.getBoundingClientRect()
   if (r.width <= 0 || r.height <= 0) return
-  pending = { box: { x: r.left, y: r.top, width: r.width, height: r.height }, at: now }
-}
-
-/** Bekleyen kart kutusunu bir kez verir (eskiyse `null`). */
-export function takeZoomOrigin(now = performance.now()): Box | null {
-  const p = pending
-  pending = null
-  return p && now - p.at <= ORIGIN_TTL_MS ? p.box : null
-}
-
-/**
- * Albüm / playlist sayfa başlığındaki kapağın sayfaya göre yeri ve boyutu (shell.css
- * `.collection-header` üst boşluğu 8 px, `.collection-header__art` 220 px; zoomOrigin.test.ts denetler).
- */
-export const HEADER_ART = { x: 0, y: 8, size: 220 } as const
-
-/**
- * Başlık kapağını karta oturtan dönüşüm (geliştirici geri bildirimi 2026-10-14: kapak "birden çok
- * uçuyor sonra yerine oturuyor"): sayfa, başlıktaki kapağı tam kartın yerinde ve boyutunda olacak
- * şekilde ölçeklenip kaydırılır; büyürken kapak karttan başlığa kesintisiz gider (ayrı uçuş yok).
- */
-export function anchoredZoomTransform(
-  origin: Box,
-  page: Pick<Box, 'x' | 'y'>,
-  anchor: { x: number; y: number; size: number } = HEADER_ART
-): { x: number; y: number; scale: number } {
-  const scale = Math.min(3, Math.max(0.05, origin.width / anchor.size))
-  return {
-    x: origin.x - page.x - scale * anchor.x,
-    y: origin.y - page.y - scale * anchor.y,
-    scale
+  const img = el.querySelector?.('img')
+  pending = {
+    origin: {
+      box: { x: r.left, y: r.top, width: r.width, height: r.height },
+      src: img?.currentSrc || null
+    },
+    at: now
   }
 }
 
-/**
- * Sayfanın (sol üst köşeden ölçeklenen) başlangıç dönüşümü: sayfanın sol üstü kartın sol üstüne,
- * genişliği kartın genişliğine oturur.
- */
-export function zoomTransform(origin: Box, page: Box): { x: number; y: number; scale: number } {
-  const scale = page.width > 0 ? Math.min(1, Math.max(0.05, origin.width / page.width)) : 1
-  return { x: origin.x - page.x, y: origin.y - page.y, scale }
+/** Bekleyen kart kaydını bir kez verir (eskiyse `null`). */
+export function takeZoomOrigin(now = performance.now()): ZoomOrigin | null {
+  const p = pending
+  pending = null
+  return p && now - p.at <= ORIGIN_TTL_MS ? p.origin : null
+}
+
+/** `from` kutusundaki kopyayı `to` kutusuna taşıyan dönüşüm (sol üst köşeden ölçek). */
+export function flightDelta(from: Box, to: Box): { x: number; y: number; scale: number } {
+  return {
+    x: to.x - from.x,
+    y: to.y - from.y,
+    scale: from.width > 0 ? to.width / from.width : 1
+  }
 }
 
 /**

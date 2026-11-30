@@ -20,7 +20,6 @@ import {
 import type { MessageKey } from '@shared/i18n'
 import { i18n } from '@core/i18n'
 import { Artwork } from '../components/Artwork'
-import { BrandMark } from '../components/BrandMark'
 import { useApp } from '../context'
 import { usePlaylists } from '../hooks/usePlaylists'
 import { useOverlays } from '../overlays/Overlays'
@@ -158,7 +157,10 @@ function Section({
   )
 }
 
-/** Sabit kitaplık (2026-11-27, tek tasarım): solda tam boy, üstte uygulama adı; açılıp kapanmaz. */
+/**
+ * Sabit kitaplık (2026-11-27, tek tasarım): solda tam boy, açılıp kapanmaz. Üstteki uygulama adı ve vurgu
+ * noktası 2026-11-30'da kaldırıldı (geliştirici: "öyle bir bölüm hiç olmasın"); gezinme en üstten başlar.
+ */
 export function Sidebar({ rect }: { rect: Rect }) {
   const [collapsed, setCollapsed] = useState(loadCollapsed)
   const isOpen = (s: SidebarSection): boolean => !collapsed.has(s)
@@ -179,11 +181,6 @@ export function Sidebar({ rect }: { rect: Rect }) {
       aria-label={i18n.t('nav.menu')}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
-      {/* `lang="en"`: büyük harfte Türkçe kuralı "RİFF" yazıyordu. */}
-      <div className="sidebar__brand" lang="en">
-        <BrandMark size={18} />
-        {i18n.t('app.brand')}
-      </div>
       <div className="sidebar__content">
         <div className="sidebar__scroll">
           {TOP.map((i) => (

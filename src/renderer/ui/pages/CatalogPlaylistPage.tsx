@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { motion } from 'motion/react'
 import { Check, Play, Plus, Shuffle } from 'lucide-react'
 import { i18n } from '@core/i18n'
 import { useApp } from '../context'
@@ -101,15 +100,7 @@ export function CatalogPlaylistPage({
           kind="playlist"
           className="collection-header__art"
         />
-        <motion.div
-          className="collection-header__info"
-          initial={{ opacity: 0, x: -12 }}
-          animate={{
-            opacity: 1,
-            x: 0,
-            transition: { delay: 0.12, type: 'spring', stiffness: 260, damping: 26 }
-          }}
-        >
+        <div className="collection-header__info">
           <h1 className="collection-header__title">{detail?.playlist.name ?? title}</h1>
           {detail?.curatorName && <p className="collection-header__kicker">{detail.curatorName}</p>}
           {detail?.playlist.description && <ExpandableNote text={detail.playlist.description} />}
@@ -171,7 +162,7 @@ export function CatalogPlaylistPage({
               <PlaylistSearch value={search} onChange={setSearch} />
             </span>
           </div>
-        </motion.div>
+        </div>
       </div>
       {remote.state === 'loading' && <RowsSkeleton />}
       {remote.state === 'failed' && (

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { motion } from 'motion/react'
 import { Play, Shuffle } from 'lucide-react'
 import type { PlaylistSort, Track } from '@shared/ipc-contract'
 import { i18n } from '@core/i18n'
@@ -124,15 +123,7 @@ export function PlaylistPage({
     <>
       <div className="collection-header">
         <Artwork url={artworkUrl} size={480} kind="playlist" className="collection-header__art" />
-        <motion.div
-          className="collection-header__info"
-          initial={{ opacity: 0, x: -12 }}
-          animate={{
-            opacity: 1,
-            x: 0,
-            transition: { delay: 0.12, type: 'spring', stiffness: 260, damping: 26 }
-          }}
-        >
+        <div className="collection-header__info">
           <h1 className="collection-header__title">{title}</h1>
           {description && <p className="collection-header__desc">{description}</p>}
           <p className="collection-header__meta">
@@ -175,7 +166,7 @@ export function PlaylistPage({
               <PlaylistSearch value={search} onChange={setSearch} />
             </span>
           </div>
-        </motion.div>
+        </div>
       </div>
       {query !== '' && shown === 0 && (
         <p className="playlist-search__empty">{i18n.t('playlist.noMatches')}</p>

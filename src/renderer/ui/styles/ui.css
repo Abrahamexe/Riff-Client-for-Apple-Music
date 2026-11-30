@@ -22,27 +22,38 @@
   --titlebar-height: 38px;
   --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
   --obs-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Mikro etkileşimler (2026-11-30): üzerine gelme, basma, çalan satır; kısa ve yumuşak biten. */
+  --mx-dur: 150ms;
+  --mx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+/*
+ * Yüzey katmanları (2026-11-30, geliştirici: "yan yana yüzeylerin ton farkı belirgin ama yumuşak"):
+ * kitaplık ve sağ panel en derin (`--obs-panel`), ana içerik ve üst şerit orta (`--bg`), alt oynatıcı en
+ * yüksek (`--obs-dock`), menüler ve açılır pencereler onun da üstünde (`--obs-raised`). Sınırlarda çok
+ * soluk 1 px çizgi (`--obs-hairline`).
+ */
 
 :root[data-theme='dark'] {
   --accent: var(--cover-accent-dark, rgb(242 242 247));
   --on-accent: var(--cover-on-accent-dark, rgb(17 17 20));
   --accent-ambient: var(--cover-ambient-dark, rgb(255 255 255 / 0.1));
   --danger: #ff453a;
-  --bg: #060708;
-  --obs-panel: #0a0b0d;
-  --obs-raised: #101114;
-  --text: #eceef2;
-  --text-secondary: rgb(236 238 242 / 0.62);
-  --obs-muted: rgb(236 238 242 / 0.44);
-  --obs-hairline: rgb(236 238 242 / 0.1);
-  --obs-hairline-strong: rgb(236 238 242 / 0.22);
-  --glass-tint: 10 11 13;
-  --glass-edge: rgb(236 238 242 / 0.1);
-  --hover: rgb(236 238 242 / 0.05);
-  --press: rgb(236 238 242 / 0.09);
-  --card: rgb(236 238 242 / 0.04);
-  --nav-icon: rgb(236 238 242 / 0.5);
+  --bg: #101115;
+  --obs-panel: #08090b;
+  --obs-dock: #18191d;
+  --obs-raised: #1b1c21;
+  --text: #eef0f4;
+  --text-secondary: rgb(238 240 244 / 0.66);
+  --obs-muted: rgb(238 240 244 / 0.42);
+  --obs-hairline: rgb(238 240 244 / 0.07);
+  --obs-hairline-strong: rgb(238 240 244 / 0.15);
+  --glass-tint: 8 9 11;
+  --glass-edge: rgb(238 240 244 / 0.07);
+  --hover: rgb(238 240 244 / 0.055);
+  --press: rgb(238 240 244 / 0.09);
+  --card: rgb(238 240 244 / 0.04);
+  --nav-icon: rgb(238 240 244 / 0.5);
   --obs-invert-bg: #fff;
   --obs-invert-text: #000;
   --obs-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
@@ -53,20 +64,21 @@
   --on-accent: var(--cover-on-accent-light, rgb(255 255 255));
   --accent-ambient: var(--cover-ambient-light, rgb(0 0 0 / 0.07));
   --danger: #d70015;
-  --bg: #f4f3ef;
-  --obs-panel: #fbfaf7;
+  --bg: #fbfaf7;
+  --obs-panel: #eeece6;
+  --obs-dock: #ffffff;
   --obs-raised: #ffffff;
-  --text: #121315;
-  --text-secondary: rgb(18 19 21 / 0.62);
-  --obs-muted: rgb(18 19 21 / 0.46);
-  --obs-hairline: rgb(18 19 21 / 0.11);
-  --obs-hairline-strong: rgb(18 19 21 / 0.24);
-  --glass-tint: 251 250 247;
-  --glass-edge: rgb(18 19 21 / 0.11);
-  --hover: rgb(18 19 21 / 0.04);
-  --press: rgb(18 19 21 / 0.08);
-  --card: rgb(18 19 21 / 0.04);
-  --nav-icon: rgb(18 19 21 / 0.5);
+  --text: #111214;
+  --text-secondary: rgb(17 18 20 / 0.64);
+  --obs-muted: rgb(17 18 20 / 0.46);
+  --obs-hairline: rgb(17 18 20 / 0.08);
+  --obs-hairline-strong: rgb(17 18 20 / 0.17);
+  --glass-tint: 238 236 230;
+  --glass-edge: rgb(17 18 20 / 0.08);
+  --hover: rgb(17 18 20 / 0.045);
+  --press: rgb(17 18 20 / 0.08);
+  --card: rgb(17 18 20 / 0.04);
+  --nav-icon: rgb(17 18 20 / 0.5);
   --obs-invert-bg: #121315;
   --obs-invert-text: #fff;
   --obs-shadow: 0 24px 60px rgb(40 36 28 / 0.16);

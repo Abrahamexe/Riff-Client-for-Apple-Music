@@ -1,23 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import {
-  anchoredZoomTransform,
-  closestBox,
-  HEADER_ART,
-  ORIGIN_TTL_MS,
-  setZoomOrigin,
-  takeZoomOrigin,
-  zoomTransform
-} from './zoomOrigin'
+import { closestBox, flightDelta, ORIGIN_TTL_MS, setZoomOrigin, takeZoomOrigin } from './zoomOrigin'
 
-const el = (x: number, y: number, w: number, h: number) =>
+const el = (x: number, y: number, w: number, h: number, src?: string) =>
   ({
-    getBoundingClientRect: () => ({ left: x, top: y, width: w, height: h })
+    getBoundingClientRect: () => ({ left: x, top: y, width: w, height: h }),
+    querySelector: () => (src === undefined ? null : { currentSrc: src })
   }) as unknown as Element
 
-describe('karttan büyüyen sayfa', () => {
-  it('kart kutusu bir kez alınır; eskiyse ya da boyutsuzsa yok', () => {
-    setZoomOrigin(el(300, 200, 176, 176), 1_000)
-    expect(takeZoomOrigin(1_100)).toEqual({ x: 300, y: 200, width: 176, height: 176 })
+describe('kart kaydı', () => {
+  it('kart kutusu ve görseli bir kez alınır; eskiyse ya da boyutsuzsa yok', () => {
+    setZoomOrigin(el(300, 200, 176, 176, 'https://x/a.jpg'), 1_000)
+    expect(takeZoomOrigin(1_100)).toEqual({
+      box: { x: 300, y: 200, width: 176, height: 176 },
+      src: 'https://x/a.jpg'
+    })
     expect(takeZoomOrigin(1_100)).toBeNull()
     setZoomOrigin(el(1, 1, 10, 10), 0)
     expect(takeZoomOrigin(ORIGIN_TTL_MS + 1)).toBeNull()
@@ -25,28 +21,23 @@ describe('karttan büyüyen sayfa', () => {
     expect(takeZoomOrigin(1)).toBeNull()
   })
 
-  it('sayfanın sol üstü kartın sol üstüne, genişliği kartınkine oturur', () => {
-    const t = zoomTransform(
-      { x: 300, y: 200, width: 176, height: 176 },
-      { x: 76, y: 68, width: 1100, height: 800 }
-    )
-    expect(t).toEqual({ x: 224, y: 132, scale: 0.16 })
-    expect(
-      zoomTransform({ x: 0, y: 0, width: 5000, height: 1 }, { x: 0, y: 0, width: 100, height: 1 })
-        .scale
-    ).toBe(1)
+  it('görsel yüklenmemişse kaynak yok (uçuş olmaz, sayfa yine dizilir)', () => {
+    setZoomOrigin(el(0, 0, 100, 100, ''), 0)
+    expect(takeZoomOrigin(1)?.src).toBeNull()
+    setZoomOrigin(el(0, 0, 100, 100), 0)
+    expect(takeZoomOrigin(1)?.src).toBeNull()
   })
 })
 
-describe('başlık kapağına hizalı büyüme', () => {
-  it('başlık kapağı tam kartın yerine ve boyutuna oturur', () => {
-    const card = { x: 340, y: 167, width: 248, height: 248 }
-    const page = { x: 72, y: 68 }
-    const t = anchoredZoomTransform(card, page)
-    // Sayfa sol üstten ölçeklenir: kapağın ekrandaki yeri = sayfa + kaydırma + ölçek × kapak konumu.
-    expect(page.x + t.x + t.scale * HEADER_ART.x).toBeCloseTo(card.x)
-    expect(page.y + t.y + t.scale * HEADER_ART.y).toBeCloseTo(card.y)
-    expect(t.scale * HEADER_ART.size).toBeCloseTo(card.width)
+describe('kapak uçuşu', () => {
+  it('kopya kart kutusundan başlık kapağına oturur (sol üstten ölçek)', () => {
+    const card = { x: 340, y: 167, width: 176, height: 176 }
+    const header = { x: 280, y: 88, width: 232, height: 232 }
+    const d = flightDelta(card, header)
+    expect(card.x + d.x).toBe(header.x)
+    expect(card.y + d.y).toBe(header.y)
+    expect(card.width * d.scale).toBeCloseTo(header.width)
+    expect(flightDelta({ x: 0, y: 0, width: 0, height: 0 }, header).scale).toBe(1)
   })
 })
 

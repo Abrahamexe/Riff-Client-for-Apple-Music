@@ -1,36 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Riff Client uygulama ikonu (geliştirici seçimi 2026-11-27, logo 5D "ses ızgarası, malzeme"): 5 × 5 kare ızgarada yanan sütunlar sesi çizer, en yüksek nokta sinyal turuncusu. Köşeli siyah döşeme, iç çerçeve, hücrelerde ışık geçişi. Kaynak bu dosya; icon.ico / icon.png / appIcon.ts `npm run icons` ile üretilir. -->
+  <!-- Riff Client uygulama ikonu (geliştirici seçimi 2026-11-27, Desktop/logo.png): 5 sütunluk segmentli ekolayzer, orta sütunun tepesindeki iki segment sinyal turuncusu. Kaynak bu dosya; icon.ico / icon.png / appIcon.ts `npm run icons` ile üretilir. -->
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15171b"/><stop offset="1" stop-color="#050607"/></linearGradient>
-    <linearGradient id="cell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9bcc4"/></linearGradient>
-    <radialGradient id="glow"><stop offset="0" stop-color="#ff5a1f" stop-opacity=".5"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a191c"/><stop offset="1" stop-color="#0c0c0d"/></linearGradient>
   </defs>
   <rect width="256" height="256" fill="url(#tile)"/>
-  <rect x="18" y="18" width="220" height="220" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1.5"/>
-  <rect x="47.10" y="47.10" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="47.10" y="82.94" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="47.10" y="118.78" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="46.08" y="153.60" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="46.08" y="189.44" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="82.94" y="47.10" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="81.92" y="81.92" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="81.92" y="117.76" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="81.92" y="153.60" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="81.92" y="189.44" width="25.60" height="25.60" fill="url(#cell)"/>
-  <circle cx="130.56" cy="58.88" r="33.28" fill="url(#glow)"/>
-  <rect x="117.76" y="46.08" width="25.60" height="25.60" fill="#ff5a1f"/>
-  <rect x="117.76" y="81.92" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="117.76" y="117.76" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="117.76" y="153.60" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="117.76" y="189.44" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="154.62" y="47.10" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="154.62" y="82.94" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="153.60" y="117.76" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="153.60" y="153.60" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="153.60" y="189.44" width="25.60" height="25.60" fill="url(#cell)"/>
-  <rect x="190.46" y="47.10" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="190.46" y="82.94" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="190.46" y="118.78" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="190.46" y="154.62" width="23.55" height="23.55" fill="none" stroke="rgba(236,238,242,.22)" stroke-width="1.79"/>
-  <rect x="189.44" y="189.44" width="25.60" height="25.60" fill="url(#cell)"/>
+  <rect x="38" y="206.42" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="38" y="187.71" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="38" y="168.99" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="38" y="150.28" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="206.42" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="187.71" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="168.99" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="150.28" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="131.57" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="112.85" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="94.14" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="75.4" y="75.43" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="206.42" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="187.71" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="168.99" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="150.28" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="131.57" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="112.85" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="94.14" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="75.43" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="112.8" y="56.71" width="30.4" height="11.58" rx="1.4" fill="#fd4a00"/>
+  <rect x="112.8" y="38" width="30.4" height="11.58" rx="1.4" fill="#fd4a00"/>
+  <rect x="150.2" y="206.42" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="150.2" y="187.71" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="150.2" y="168.99" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="150.2" y="150.28" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="150.2" y="131.57" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="150.2" y="112.85" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="187.6" y="206.42" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
+  <rect x="187.6" y="187.71" width="30.4" height="11.58" rx="1.4" fill="#f4f4f5"/>
 </svg>

@@ -160,22 +160,7 @@
   box-shadow: inset -1px 0 0 var(--obs-hairline);
 }
 
-:root .sidebar__brand {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 56px;
-  padding: 0 22px;
-  border-bottom: 1px solid var(--obs-hairline);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  -webkit-app-region: drag;
-}
-
-/* Marka işareti (BrandMark, logo 5D): kitaplığın üstünde ve Hakkında'da. */
+/* Marka işareti (BrandMark): Ayarlar → Hakkında. */
 :root .brand-mark {
   flex: none;
   color: var(--text);
@@ -187,7 +172,7 @@
 
 :root .sidebar__content {
   min-width: 240px;
-  padding-top: 6px;
+  padding-top: 12px;
 }
 
 :root .sidebar__scroll {
@@ -278,8 +263,15 @@
    (pencerenin tam ortası) | sağda panel tuşları ve ses. Mevcut DOM `display: contents` ile ızgaraya açılır. */
 
 :root .player {
-  background: var(--obs-panel);
-  box-shadow: inset 0 1px 0 var(--obs-hairline);
+  background: var(--obs-dock);
+  box-shadow: inset 0 1px 0 var(--obs-hairline-strong);
+}
+
+/* Açık temada beyaz şerit kâğıt zeminden çok hafif bir gölgeyle ayrılır. */
+:root[data-theme='light'] .player {
+  box-shadow:
+    inset 0 1px 0 var(--obs-hairline),
+    0 -8px 24px rgb(40 36 28 / 0.06);
 }
 
 :root .player__content {
@@ -368,7 +360,10 @@
   grid-row: 2;
   width: 100%;
   gap: 14px;
-  margin: 0;
+  /* 2026-11-30 (geliştirici: "⏯ üst çizgiye çok yakın, ilerleme çizgisiyle orantılı olsun"): satırın 22 px
+     tıklama alanında çizgi ortada, altındaki 10 px görünmez boşluk ızgarayı yukarı itiyordu (ölçüm: ⏯
+     üstte 9 px, çizgi altta 19 px). Görünmez pay ızgara yüksekliğinden düşülür: ikisi de 14 px. */
+  margin: 0 0 -10px;
   font-size: 10.5px;
   letter-spacing: 0.06em;
 }
@@ -615,7 +610,7 @@
   align-items: center;
   gap: 16px;
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -651,19 +646,26 @@
   transform: none;
 }
 
-:root :is(.media-card, .grid-card-wrap):hover .artwork:not(.artwork--round) {
-  outline: 1px solid var(--text);
+:root :is(.media-card, .grid-card-wrap) .artwork:not(.artwork--round) {
+  outline: 1px solid transparent;
   outline-offset: 3px;
+  transition: outline-color var(--mx-dur) var(--mx-ease);
+}
+
+:root :is(.media-card, .grid-card-wrap):hover .artwork:not(.artwork--round) {
+  outline-color: var(--text);
 }
 
 :root :is(.media-card__title, .grid-card__title) {
   margin-top: 10px;
   font-size: 13.5px;
   font-weight: 500;
+  color: var(--text);
 }
 
 :root :is(.media-card__sub, .grid-card__sub, .card__sub) {
   font-size: 12.5px;
+  color: var(--obs-muted);
 }
 
 :root .media-card__play {
@@ -821,8 +823,12 @@
   padding: 6px 16px;
 }
 
+/* Çalan satır (2026-11-30): solda 2 px vurgu çizgisi + yumuşak vurgu tonu; alt çizgi korunur. */
 :root :is(.track-row--active, .album-row--active) {
-  background: linear-gradient(90deg, var(--accent-ambient), transparent 70%);
+  background: linear-gradient(90deg, var(--accent-ambient), transparent 75%);
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    inset 0 -1px 0 var(--obs-hairline);
 }
 
 :root :is(.track-row--active, .album-row--active) :is(.track-row__name, .album-row__title) {
@@ -830,7 +836,8 @@
 }
 
 :root :is(.track-row__name, .album-row__title) {
-  font-weight: 400;
+  font-weight: 500;
+  color: var(--text);
 }
 
 :root :is(.track-row__index, .album-row__index) {
@@ -925,45 +932,79 @@
   color: var(--obs-muted);
 }
 
-/* Sanatçı (2026-11-27): fotoğraf varsa geniş, altı zemine erir; üstünde etiket, ince dev ad, kapak
-   renginde çal. Fotoğraf yoksa (`--bare`) boş kutu yok: albüm başlığı gibi sade, altında ince çizgi. */
+/* Sanatçı (2026-11-30, geliştirici: "fotoğraf ayrı bir bölüm olmasın; büyük oynatıcının sanatçı modundaki
+   gibi bulanıklaşarak alta insin; ad ortada, çal altında"). Fotoğraf ana alanı kenardan kenara kaplar
+   (ana alanın 40 px yan boşluğu ve üst şeridin altındaki 28 px negatif payla geri alınır, layout.ts
+   PAD_X / mainPadding.top); alt yarısı bulanık kopyasına geçer ve zemine erir. Fotoğraf yoksa (`--bare`)
+   yalnızca ortalanmış başlık. */
 :root .artist-hero {
-  height: clamp(300px, 46vh, 520px);
-  margin: 0 0 32px;
-  background: none;
-  box-shadow: none;
-  border-bottom: 1px solid var(--obs-hairline);
-}
-
-:root .artist-hero::after {
-  background: linear-gradient(0deg, var(--bg) 0, transparent 58%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  /* 2026-11-30 ikinci tur (geliştirici: "fotoğraf daha görünür; bulanıklık yukarıdan azalsın, ad ve çal
+     aşağı insin"): daha uzun, ad ve çal alt kenara yakın. */
+  min-height: clamp(420px, 68vh, 700px);
+  margin: -28px -40px 32px;
+  padding: 0 40px 14px;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 :root .artist-hero--bare {
-  height: auto;
-  padding: 36px 0 30px;
+  min-height: 0;
+  padding-top: 56px;
 }
 
-:root .artist-hero--bare::after {
-  display: none;
+:root .artist-hero__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
-:root .artist-hero__bar {
-  left: 0;
-  right: 0;
-  bottom: 28px;
-  align-items: flex-end;
-  gap: 22px;
+:root .artist-hero__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
 }
 
-:root .artist-hero--bare .artist-hero__bar {
-  position: static;
+/* Bulanık kopya: üstte görünmez, aşağı indikçe netin yerini alır (büyük oynatıcının şerit bulanıklığı
+   gibi). `filter` görsel bir kez rasterlenir; `backdrop-filter`dan ucuz. Kenar halesi kırpılsın diye
+   biraz büyük. */
+:root .artist-hero__media--blur {
+  filter: blur(36px) saturate(1.25);
+  transform: scale(1.12);
+  mask-image: linear-gradient(180deg, transparent 58%, #000 92%);
+}
+
+/* Zemine erime: alt kenar tam sayfa zemini, ad ve düğme her fotoğrafta okunur. */
+:root .artist-hero__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 55%,
+      color-mix(in srgb, var(--bg) 70%, transparent) 84%,
+      var(--bg) 100%
+    ),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 20%, transparent), transparent 14%);
 }
 
 :root .artist-hero__titles {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
 }
 
 :root .artist-hero__kicker {
@@ -971,29 +1012,38 @@
   font-size: 10px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--obs-muted);
+  color: var(--text-secondary);
 }
 
 :root .artist-hero__name {
+  margin: 0;
+  max-width: 100%;
   color: var(--text);
   font-size: clamp(44px, 6vw, 92px);
   font-weight: 300;
   line-height: 0.95;
   letter-spacing: -0.04em;
-  text-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :root .artist-hero__play {
+  flex: none;
   width: 56px;
   height: 56px;
-  margin-bottom: 4px;
+  margin-top: 10px;
+  border: 0;
+  display: grid;
+  place-items: center;
   background: var(--accent);
   color: var(--on-accent);
-  box-shadow: none;
+  cursor: pointer;
 }
 
 :root .artist-hero__play:disabled {
   opacity: 0.35;
+  cursor: default;
 }
 
 :root .artist-about__genre {
@@ -1110,11 +1160,22 @@
   padding: 8px 0 14px;
 }
 
-/* Ön kazanç sabit sütun, 10 bant eşit: eğri (EqCurve) aynı sütunlara oturur. */
+/* Ön kazanç sabit sütun, 31 bant eşit (2026-11-30): eğri (EqCurve) aynı sütunlara oturur. Dar
+   pencerede sütun 14 px'e kadar incelir; alt etiket üç bantta bir (eq.ts `bandCaption`). */
 :root :is(.eq, .eq-curve-row) {
   display: grid;
-  grid-template-columns: 84px repeat(10, minmax(0, 1fr));
+  grid-template-columns: 84px repeat(31, minmax(14px, 1fr));
   gap: 0;
+}
+
+:root .eq__band:not(.eq__band--preamp) :is(.eq__value, .eq__caption) {
+  font-size: 9.5px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+:root .eq__band:not(.eq__band--preamp) .eq__caption:empty {
+  min-height: 1.4em;
 }
 
 :root .eq-curve-row {
@@ -1141,15 +1202,15 @@
 }
 
 :root .eq__slider::-webkit-slider-thumb {
-  width: 20px;
+  width: 14px;
   height: 7px;
-  margin-left: -10px;
+  margin-left: -7px;
   border-radius: 0;
   background: var(--text);
 }
 
 :root .eq__slider:hover::-webkit-slider-thumb {
-  margin-left: -10px;
+  margin-left: -7px;
   background: var(--accent);
 }
 
@@ -1275,10 +1336,6 @@
 :root .fps-meter {
   font-family: var(--font-mono);
   bottom: 100px;
-}
-
-:root .zoom-flight {
-  box-shadow: var(--obs-shadow);
 }
 
 /* ---- Büyük oynatıcı: koyu sahne, kapak yörüngede, ilerleme halkası --------------------------- */
@@ -1855,12 +1912,6 @@
   background: var(--on-accent);
 }
 
-/* Sanatçı fotoğrafında çal + ad fotoğrafın kenarına yapışmasın. */
-:root .artist-hero:not(.artist-hero--bare) .artist-hero__bar {
-  left: 32px;
-  right: 32px;
-}
-
 /* Şarkı hücresi (sanatçı Popüler Parçalar, Yeni listeleri): üzerine gelince kapakta çal işareti. */
 :root .song-cell__play {
   position: absolute;
@@ -1883,4 +1934,123 @@
   :root .nav-item--active::before {
     transition: none;
   }
+}
+
+/* ---- Yazı hiyerarşisi ve mikro etkileşimler (2026-11-30) --------------------------------------- */
+/* Geliştirici: "birincil başlıklar ile ikincil meta arasında hiyerarşi, okunabilirliği düşürmeden;
+   hover, aktif satır ve birincil düğmelerde 120–180 ms, ease-out, abartısız geçişler". Adlar 500 ve tam
+   kontrast, sanatçı / süre / meta soluk; büyük başlıklar ince (Gözlemevi imzası) kalır. */
+
+:root :is(.track-row__artist, .track-row__cell, .track-row__time, .album-row__time) {
+  color: var(--obs-muted);
+}
+
+:root .track-row:hover .track-row__artist {
+  color: var(--text-secondary);
+}
+
+:root .nav-item--active {
+  font-weight: 600;
+}
+
+:root
+  :is(
+    .track-row,
+    .album-row,
+    .nav-item,
+    .icon-button,
+    .pill-button,
+    .nav-control,
+    .song-cell,
+    .named-list__row
+  ) {
+  transition:
+    background-color var(--mx-dur) var(--mx-ease),
+    color var(--mx-dur) var(--mx-ease),
+    box-shadow var(--mx-dur) var(--mx-ease),
+    transform var(--mx-dur) var(--mx-ease);
+}
+
+:root :is(.track-row, .album-row):hover {
+  background: var(--hover);
+}
+
+:root :is(.icon-button, .pill-button, .nav-control):active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+:root .pill-button--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+/* Klavye odağı kapak renginde (oynatıcılar hariç: orada siyah / beyaz kalır). */
+:root #ui-root :is(button, a, [role='tab'], input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root :is(.player, .np) :is(button, a, input):focus-visible {
+  outline-color: var(--text);
+}
+
+/* ---- Sayfa açılışı: kapak uçar, sayfa dizilir (2026-11-30) ------------------------------------- */
+/* Shell `.page--rise`: ileri gidişte albüm / liste / sanatçı. Başlık kapağı uçuşun hedefi (dizilmez);
+   başlık bilgisi, düğmeler ve ilk satırlar 8 px aşağıdan art arda belirir. `translate` ayrı özellik:
+   satırların kendi `transform`unu (sanal liste, basma ölçeği) ezmez. */
+@keyframes obs-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+:root
+  .page--rise
+  :is(
+    .collection-header__info,
+    .album-tracks,
+    .track-table,
+    .artist-hero__titles,
+    .shelf-v2,
+    .artist-top
+  ) {
+  animation: obs-rise 280ms var(--mx-ease) both;
+}
+
+:root .page--rise .collection-header__info,
+:root .page--rise .artist-hero__titles {
+  animation-delay: 40ms;
+}
+
+:root .page--rise :is(.album-tracks, .track-table, .artist-top, .shelf-v2) {
+  animation-delay: 90ms;
+}
+
+:root .page--rise .artist-hero__backdrop {
+  animation: obs-fade 360ms var(--mx-ease) both;
+}
+
+@keyframes obs-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Uçan kapak: köşesiz, gölgesiz (kartta da başlıkta da gölge yok). */
+:root .zoom-flight {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .page--rise *,
+  :root
+    :is(.track-row, .album-row, .nav-item, .icon-button, .pill-button, .nav-control, .song-cell) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- Ses Laboratuvarı 2 (2026-11-30) ----------------------------------------------------------- */
+:root .headphone-import__error {
+  color: var(--danger);
 }

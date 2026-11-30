@@ -85,44 +85,49 @@ function ArtistHero({
   const [failed, setFailed] = useState<string | null>(null)
   // 2026-11-27: fotoğraf yoksa boş gri kutu yerine sade başlık; adın üstünde etiket.
   const bare = !src || src === failed
+  // 2026-11-30 (geliştirici: "fotoğraf ayrı bir bölüm olmasın; büyük oynatıcının sanatçı modundaki gibi
+  // bulanıklaşarak alta insin, ad ortada, çal altında"): fotoğraf ana alanı kenardan kenara kaplar, alt
+  // yarısı bulanık kopyasına geçer ve zemine erir; ad ve çal ortada, sayfa akışı fotoğrafın içinden başlar.
   return (
-    <motion.div
-      className={`artist-hero${bare ? ' artist-hero--bare' : ''}`}
-      initial={{ opacity: 0, scale: 0.985 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 220, damping: 28 }}
-    >
-      {src && src !== failed && (
-        <motion.img
-          key={src}
-          className="artist-hero__media"
-          src={src}
-          alt=""
-          draggable={false}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.45 }}
-          onError={() => setFailed(src)}
-        />
+    <div className={`artist-hero${bare ? ' artist-hero--bare' : ''}`}>
+      {!bare && (
+        <div className="artist-hero__backdrop" aria-hidden="true">
+          <motion.img
+            key={src}
+            className="artist-hero__media"
+            src={src}
+            alt=""
+            draggable={false}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.45 }}
+            onError={() => setFailed(src)}
+          />
+          <img
+            className="artist-hero__media artist-hero__media--blur"
+            src={src}
+            alt=""
+            draggable={false}
+          />
+        </div>
       )}
-      <div className="artist-hero__bar">
+      <div className="artist-hero__titles">
+        <span className="artist-hero__kicker">{i18n.t('artist.kicker')}</span>
+        <h1 className="artist-hero__name">{name}</h1>
         <motion.button
           type="button"
           className="artist-hero__play"
           aria-label={i18n.t('collection.play')}
           disabled={!canPlay}
           onClick={onPlay}
-          whileHover={canPlay ? { scale: 1.08 } : {}}
-          whileTap={canPlay ? { scale: 0.92 } : {}}
+          whileHover={canPlay ? { scale: 1.06 } : {}}
+          whileTap={canPlay ? { scale: 0.94 } : {}}
+          transition={{ duration: 0.15, ease: 'easeOut' }}
         >
           <Play size={22} fill="currentColor" strokeWidth={0} />
         </motion.button>
-        <div className="artist-hero__titles">
-          <span className="artist-hero__kicker">{i18n.t('artist.kicker')}</span>
-          <h1 className="artist-hero__name">{name}</h1>
-        </div>
       </div>
-    </motion.div>
+    </div>
   )
 }
 

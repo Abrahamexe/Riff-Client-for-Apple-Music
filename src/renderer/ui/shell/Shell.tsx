@@ -4,13 +4,7 @@ import { edgeMotionFrame, endEdgeMotion, startEdgeMotion } from '../hooks/edgeMo
 import { MainScrollbar } from './MainScrollbar'
 import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent } from 'motion/react'
 import { createWarmup } from '@core/musickit/warmup'
-import {
-  anchoredZoomTransform,
-  closestBox,
-  takeZoomOrigin,
-  zoomTransform,
-  type Box
-} from './zoomOrigin'
+import { closestBox, flightDelta, takeZoomOrigin, type Box } from './zoomOrigin'
 import { useApp, useSettings } from '../context'
 import { HomePage } from '../pages/HomePage'
 import { AlbumPage } from '../pages/AlbumPage'
@@ -32,7 +26,7 @@ import { CompilationsPage, FilteredSongsPage, NamedListPage } from '../pages/lib
 import { TitleBar } from '../window/TitleBar'
 import { computeLayout, PLAYER_NARROW_BELOW, TOP } from './layout'
 import { RightPanel } from './RightPanel'
-import { pageTransition, sidebarPanelMotion } from './motion'
+import { EASE_OUT, pageTransition, sidebarPanelMotion } from './motion'
 import { PlayerDock } from './PlayerDock'
 import { routeKey, RouterProvider, useRouter, type Route } from './router'
 import { MainScrollProvider } from './scroll'
@@ -138,18 +132,17 @@ function usePlaybackWarmup(enabled: boolean): void {
   }, [enabled])
 }
 
-/** Karttan büyüyen sayfa açılan sayfalar. */
-const ZOOM_ROUTES: ReadonlySet<Route['name']> = new Set(['album', 'playlist', 'artist'])
+/** İleri gidişte yerinde açılıp içeriği art arda belirenler (`.page--rise`). */
+const RISE_ROUTES: ReadonlySet<Route['name']> = new Set(['album', 'playlist', 'artist'])
+/** Başlık kapağı: açılışta uçuşun hedefi, dönüşte kalkış yeri (albüm / playlist). */
+const HEADER_ART = '.collection-header__art'
+/** Dizilme bitince sınıf kalkar: sonradan çizilen satırlar (kaydırınca) yeniden belirmesin. */
+const RISE_MS = 1_200
 
 interface ZoomCustom {
-  /** Giren sayfanın başlangıç dönüşümü (karttan büyüme); yoksa olağan geçiş. */
-  enterFrom: { x: number; y: number; scale: number } | null
-  /** Çıkan sayfanın küçüleceği yer (geri dönüşte açıldığı kart); yoksa olağan geçiş. */
-  leaveTo: { x: number; y: number; scale: number } | null
-  /** Büyüyen / küçülen sayfanın zemini (tema `--bg`): saydam sayfa eski sayfanın üstünde hayalet gibi
-   *  duruyordu; geçiş boyunca opak kart, sonra saydam. */
-  bg: string
-  /** Geri dönüşte başlık kapağının karta uçuşu (albüm / playlist); varsa sayfa küçülmez, hızla söner. */
+  /** İleri gidişte albüm / liste / sanatçı: sayfa yerinde, içerik art arda belirir. */
+  rise: boolean
+  /** Kapak uçuşu: açılışta karttan başlığa, dönüşte başlıktan karta. */
   flight: ZoomFlightSpec | null
 }
 
@@ -157,89 +150,67 @@ interface ZoomFlightSpec {
   id: number
   src: string
   from: Box
-  to: Box
+  mode: 'open' | 'close'
+  /** Dönüşte karttaki kutu; açılışta `null` (başlık kapağı uçuş başlarken ölçülür). */
+  to: Box | null
 }
 
-const ZOOM_RADIUS = 40
 /**
- * Geliştirici geri bildirimi (2026-10-14): "birden fırlıyor". Ölçüm: sert yayla genişlik 90 ms'de
- * 312 → 693 px; sayfa kurulumu (~40–70 ms'lik kare) sırasında animasyon saati ilerliyordu. Yavaş
- * başlayıp sakin biten eğri + kurulum bitene kadar 60 ms gecikme.
+ * 2026-11-30 (geliştirici seçimi "kapak uçar, sayfa dizilir"): yaysız, hızlı başlayıp sakin biten tek
+ * eğri. Eski arayüzün 0,55 sn'lik sayfa büyütmesinin yerine yalnızca kapak hareket eder.
  */
-const ZOOM_EASE: [number, number, number, number] = [0.45, 0, 0.15, 1]
-const ZOOM_OPEN = { type: 'tween', duration: 0.55, delay: 0.06, ease: ZOOM_EASE } as const
-const ZOOM_CLOSE = { type: 'tween', duration: 0.42, ease: ZOOM_EASE } as const
-const CLEAR = 'rgba(0, 0, 0, 0)'
-const themeBg = (): string =>
-  getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0b0e'
+const FLIGHT = { type: 'tween', duration: 0.3, ease: EASE_OUT } as const
+const NO_ZOOM: ZoomCustom = { rise: false, flight: null }
+
+const boxOf = (el: Element): Box => {
+  const r = el.getBoundingClientRect()
+  return { x: r.left, y: r.top, width: r.width, height: r.height }
+}
 
 /**
- * Karttan büyüyen sayfa (geliştirici kararı 2026-10-14, `zoomOrigin.ts`): ileri gidişte basılan kartın
- * kutusu alınır, sayfa oradan büyür; kutu sayfa anahtarıyla saklanır, geri dönüşte aynı karta küçülür.
- * Hareket azaltmada Motion dönüşümleri atlar (yalnızca opaklık).
+ * Sayfa geçişleri (`zoomOrigin.ts`): ileri gidişte albüm / liste / sanatçı sayfası yerinde açılır,
+ * içerik art arda belirir; karttan gelindiyse kapağın kopyası karttan başlıktaki yerine uçar. Kart kutusu
+ * sayfa anahtarıyla saklanır, geri dönüşte başlık kapağı aynı karta uçar.
  */
 function useZoomPages(
   key: string,
   route: Route,
   direction: 'forward' | 'back',
-  mainEl: HTMLElement | null,
-  paddingTop: number
+  mainEl: HTMLElement | null
 ) {
-  const origins = useRef(
-    new Map<string, { from: NonNullable<ZoomCustom['enterFrom']>; card: Box }>()
-  )
+  const cards = useRef(new Map<string, Box>())
   const flights = useRef(0)
-  const last = useRef<{ key: string; custom: ZoomCustom }>({
-    key,
-    custom: { enterFrom: null, leaveTo: null, bg: CLEAR, flight: null }
-  })
+  const last = useRef<{ key: string; custom: ZoomCustom }>({ key, custom: NO_ZOOM })
   if (last.current.key !== key) {
     const leavingKey = last.current.key
-    let custom: ZoomCustom = { enterFrom: null, leaveTo: null, bg: CLEAR, flight: null }
+    let custom: ZoomCustom = NO_ZOOM
     const origin = takeZoomOrigin()
-    if (direction === 'forward' && origin && ZOOM_ROUTES.has(route.name) && mainEl) {
-      const page = mainEl.querySelector('.page-stack > .page')?.getBoundingClientRect()
-      const main = mainEl.getBoundingClientRect()
-      if (page) {
-        const pageBox = {
-          x: page.left,
-          y: main.top + paddingTop,
-          width: page.width,
-          height: main.height
-        }
-        // Albüm / playlist: başlık kapağı karta oturur. Sanatçı: başlık geniş görsel, sayfa karttan büyür.
-        const from =
-          route.name === 'artist'
-            ? zoomTransform(origin, pageBox)
-            : anchoredZoomTransform(origin, pageBox)
-        origins.current.set(key, { from, card: origin })
-        custom = { enterFrom: from, leaveTo: null, bg: themeBg(), flight: null }
+    if (direction === 'forward' && RISE_ROUTES.has(route.name)) {
+      if (origin) cards.current.set(key, origin.box)
+      // Sanatçının başlığında kapak yok (geniş fotoğraf): yalnızca dizilir.
+      const src = route.name !== 'artist' ? origin?.src : null
+      custom = {
+        rise: true,
+        flight:
+          origin && src
+            ? { id: ++flights.current, src, from: origin.box, mode: 'open', to: null }
+            : null
       }
     } else if (direction === 'back') {
-      const saved = origins.current.get(leavingKey)
-      origins.current.delete(leavingKey)
-      // Geliştirici geri bildirimi (2026-10-15): sayfa küçülürken şarkı listesi ortada donmuş gibi
-      // görünüyordu. Albüm / playlist'te başlık kapağı (şu anki yerinden) karta uçar, sayfa hızla söner.
+      const card = cards.current.get(leavingKey)
+      cards.current.delete(leavingKey)
+      // Geliştirici geri bildirimi (2026-10-15): başlık kapağı (şu anki yerinden) karta uçar, sayfa söner.
       const pages = mainEl?.querySelectorAll('.page-stack > .page')
       const leaving = pages?.[pages.length - 1]
-      const art = leaving?.querySelector('.collection-header__art')
-      const img = art?.querySelector('img')
-      const r = art?.getBoundingClientRect()
-      const canFly = saved && img?.currentSrc && r && r.width > 0
-      if (canFly) leaving?.setAttribute('data-zoom-leaving', '')
-      const flight = canFly
-        ? {
-            id: ++flights.current,
-            src: img.currentSrc,
-            from: { x: r.left, y: r.top, width: r.width, height: r.height },
-            to: saved.card
-          }
-        : null
-      custom = {
-        enterFrom: null,
-        leaveTo: flight ? null : (saved?.from ?? null),
-        bg: themeBg(),
-        flight
+      const art = leaving?.querySelector(HEADER_ART)
+      const src = art?.querySelector('img')?.currentSrc
+      const from = art ? boxOf(art) : null
+      if (card && src && from && from.width > 0) {
+        leaving?.setAttribute('data-zoom-leaving', '')
+        custom = {
+          rise: false,
+          flight: { id: ++flights.current, src, from, mode: 'close', to: card }
+        }
       }
     }
     last.current = { key, custom }
@@ -248,92 +219,61 @@ function useZoomPages(
 }
 
 const ZOOM_VARIANTS = {
-  enter: (c: ZoomCustom) =>
-    c.enterFrom
-      ? {
-          ...c.enterFrom,
-          opacity: 0,
-          transformOrigin: '0 0',
-          // Opak arka plan YOK: animasyon yarıda kesilirse (`transitionEnd` çalışmaz) sayfa siyah kalıp
-          // sayfa tonunu örtüyordu (geliştirici 2026-10-21, "şarkıların arkası siyah"). Sayfa zaten
-          // 0,2 sn'de opaklaşır; çıkış (`leave`) küçülürken opak kalmaya devam eder.
-          backgroundColor: CLEAR,
-          borderRadius: ZOOM_RADIUS
-        }
-      : { ...pageTransition.initial, x: 0, scale: 1 },
-  shown: (c: ZoomCustom) =>
-    c.enterFrom
-      ? {
-          x: 0,
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          borderRadius: 0,
-          backgroundColor: CLEAR,
-          transition: { ...ZOOM_OPEN, opacity: { duration: 0.2, ease: 'linear' } }
-        }
-      : { ...pageTransition.animate, x: 0, scale: 1 },
+  // Dizilen sayfa hemen opak; öğeleri CSS ile belirir (`.page--rise`).
+  enter: (c: ZoomCustom) => (c.rise ? { opacity: 1, y: 0 } : pageTransition.initial),
+  shown: (c: ZoomCustom) => (c.rise ? { opacity: 1, y: 0 } : pageTransition.animate),
+  // Giden sayfa, gelen sayfa dizilirken ya da kapak karta uçarken hızla söner (üst üste binmesin).
   leave: (c: ZoomCustom) =>
-    c.leaveTo
-      ? {
-          ...c.leaveTo,
-          opacity: 0,
-          transformOrigin: '0 0',
-          backgroundColor: c.bg,
-          borderRadius: ZOOM_RADIUS,
-          // Giren (geri dönülen) sayfa DOM'da sonra gelir: küçülen sayfa onun üstünde kalmalı.
-          zIndex: 2,
-          transition: {
-            ...ZOOM_CLOSE,
-            backgroundColor: { duration: 0 },
-            // Küçülürken opak kalır; yalnızca karta yaklaşınca söner (yoksa sayfalar karışıyordu).
-            opacity: { duration: 0.14, delay: 0.28 }
-          }
-        }
-      : c.flight
-        ? ({ opacity: 0, transition: { duration: 0.16, ease: 'easeOut' } } as const)
-        : pageTransition.exit
+    c.rise || c.flight
+      ? ({ opacity: 0, transition: { duration: 0.12, ease: 'easeOut' } } as const)
+      : pageTransition.exit
 }
 
 /**
- * Geri dönüşte başlık kapağının kopyası karttaki yerine uçar (`ZoomCustom.flight`). Dönülen sayfadaki
- * kart kapağı uçuş bitene kadar gizlenir (iki kapak görünmesin). Hareket azaltmada Motion dönüşümü
- * atlar, kopya hemen kalkar.
+ * Kapağın kopyası uçar (`ZoomCustom.flight`). Açılışta hedef yeni sayfanın başlık kapağıdır; dönüşte
+ * dönülen sayfadaki kart kapağı. Hedef uçuş bitene kadar gizlenir (iki kapak görünmesin). Hareket
+ * azaltmada Motion dönüşümü atlar, kopya hemen kalkar.
  */
 function ZoomFlight({ spec, mainEl }: { spec: ZoomFlightSpec; mainEl: HTMLElement | null }) {
+  const [to, setTo] = useState<Box | null>(spec.to)
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (done) return
-    // Dönülen sayfanın kartları veri gelince çizilebilir (geliştirici 2026-10-15: "eski yeri boş
-    // olsun"): kart bulunana kadar birkaç kare aranır; çıkan sayfa (`data-zoom-leaving`) atlanır.
-    let card: HTMLElement | null = null
+    // Hedef birkaç kare içinde çizilebilir (geliştirici 2026-10-15: "eski yeri boş olsun"): bulunana
+    // kadar aranır; çıkan sayfa (`data-zoom-leaving`) atlanır.
+    let target: HTMLElement | null = null
     let frame = 0
     let tries = 0
     const find = (): void => {
-      const pages = mainEl?.querySelectorAll<HTMLElement>(
-        '.page-stack > .page:not([data-zoom-leaving])'
-      )
-      const arts = pages
-        ? [...pages].flatMap((p) => [...p.querySelectorAll<HTMLElement>('.artwork')])
+      const pages = mainEl
+        ? [...mainEl.querySelectorAll<HTMLElement>('.page-stack > .page:not([data-zoom-leaving])')]
         : []
-      card = closestBox(
-        spec.to,
-        arts.map((item) => {
-          const r = item.getBoundingClientRect()
-          return { item, box: { x: r.left, y: r.top, width: r.width, height: r.height } }
-        })
-      )
-      if (card) card.style.visibility = 'hidden'
+      if (spec.mode === 'open') {
+        const art = pages[pages.length - 1]?.querySelector<HTMLElement>(HEADER_ART) ?? null
+        const box = art ? boxOf(art) : null
+        if (art && box && box.width > 0) {
+          target = art
+          setTo(box)
+        }
+      } else if (spec.to) {
+        const arts = pages.flatMap((p) => [...p.querySelectorAll<HTMLElement>('.artwork')])
+        target = closestBox(
+          spec.to,
+          arts.map((item) => ({ item, box: boxOf(item) }))
+        )
+      }
+      if (target) target.style.visibility = 'hidden'
       else if (++tries < 30) frame = requestAnimationFrame(find)
+      else if (spec.mode === 'open') setDone(true)
     }
     find()
     return () => {
       cancelAnimationFrame(frame)
-      if (card) card.style.visibility = ''
+      if (target) target.style.visibility = ''
     }
   }, [spec, mainEl, done])
   if (done) return null
-  const { from, to } = spec
+  const { from } = spec
   return (
     <motion.div
       className="zoom-flight"
@@ -346,9 +286,11 @@ function ZoomFlight({ spec, mainEl }: { spec: ZoomFlightSpec; mainEl: HTMLElemen
         transformOrigin: '0 0'
       }}
       initial={{ x: 0, y: 0, scale: 1 }}
-      animate={{ x: to.x - from.x, y: to.y - from.y, scale: to.width / from.width }}
-      transition={ZOOM_CLOSE}
-      onAnimationComplete={() => setDone(true)}
+      animate={to ? flightDelta(from, to) : { x: 0, y: 0, scale: 1 }}
+      transition={FLIGHT}
+      onAnimationComplete={() => {
+        if (to) setDone(true)
+      }}
     >
       <img src={spec.src} alt="" draggable={false} />
     </motion.div>
@@ -422,7 +364,17 @@ function ShellBody() {
 
   // Yeni sayfa en üstten; geri dönülen sayfa bırakıldığı yerden (B4).
   const key = routeKey(route)
-  const zoom = useZoomPages(key, route, direction, mainEl, layout.mainPadding.top)
+  const zoom = useZoomPages(key, route, direction, mainEl)
+  // Dizilme sınıfı yeni sayfada RISE_MS kadar kalır (sonra kaydırmayla çizilen satırlar belirmesin).
+  // Her geçiş yeni bir `custom` nesnesi: aynı sayfaya yeniden gidilince de dizilir.
+  const [riseDone, setRiseDone] = useState<object | null>(null)
+  const zoomCustom = zoom.custom
+  useEffect(() => {
+    if (!zoomCustom.rise) return
+    const t = window.setTimeout(() => setRiseDone(zoomCustom), RISE_MS)
+    return () => window.clearTimeout(t)
+  }, [zoomCustom])
+  const rising = zoomCustom.rise && riseDone !== zoomCustom
   useLayoutEffect(() => {
     if (mainEl) mainEl.scrollTop = restoreScroll
   }, [key, mainEl, restoreScroll])
@@ -504,14 +456,14 @@ function ShellBody() {
           paddingBottom: layout.mainPadding.bottom
         }}
       >
-        {/* Kapaktan büyüme: sayfanın kendisi karttan büyür (useZoomPages); kapak ayrıca uçmaz. */}
+        {/* Albüm / liste / sanatçı: sayfa yerinde açılır, içerik dizilir; kapak karttan uçar (useZoomPages). */}
         {/* Sayfalar aynı ızgara hücresinde üst üste: çıkan sayfa yeni sayfayı aşağı itmez (B4). */}
         {/* Genişlik panellerle birlikte kare kare (yukarıdaki `pageWidth`). */}
         <motion.div className="page-stack" style={{ width: pageWidth }}>
           <AnimatePresence initial={false} custom={zoom.custom}>
             <motion.div
               key={key}
-              className="page"
+              className={rising ? 'page page--rise' : 'page'}
               custom={zoom.custom}
               variants={zoom.variants}
               initial="enter"

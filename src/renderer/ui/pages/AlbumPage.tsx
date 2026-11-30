@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { motion } from 'motion/react'
 import { AudioLines, Check, Play, Plus, Shuffle } from 'lucide-react'
 import type { AlbumDetail, Track } from '@shared/ipc-contract'
 import { i18n } from '@core/i18n'
@@ -77,15 +76,7 @@ export function AlbumPage({
           kind="album"
           className="collection-header__art"
         />
-        <motion.div
-          className="collection-header__info"
-          initial={{ opacity: 0, x: -12 }}
-          animate={{
-            opacity: 1,
-            x: 0,
-            transition: { delay: 0.12, type: 'spring', stiffness: 260, damping: 26 }
-          }}
-        >
+        <div className="collection-header__info">
           <h1 className="collection-header__title">
             {album?.name ?? title}
             {album?.explicit && (
@@ -169,7 +160,7 @@ export function AlbumPage({
               }
             />
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {remote.state === 'loading' && <RowsSkeleton />}
