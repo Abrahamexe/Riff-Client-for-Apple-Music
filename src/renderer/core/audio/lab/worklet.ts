@@ -40,7 +40,10 @@ class LabProcessor extends AudioWorkletProcessor {
     processBlock(this.chain, output, {
       clarity: params.clarity?.[0] ?? 0,
       air: params.air?.[0] ?? 0,
-      limiter: (params.limiter?.[0] ?? 0) >= 0.5
+      limiter: (params.limiter?.[0] ?? 0) >= 0.5,
+      crossfeed: Math.round((params.crossfeed?.[0] ?? 0) * 3),
+      smartVolume: (params.smartVolume?.[0] ?? 0) >= 0.5,
+      trackFlip: (params.trackFlip?.[0] ?? 0) >= 0.5 ? 1 : 0
     })
     return true
   }

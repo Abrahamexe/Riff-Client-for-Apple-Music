@@ -5,11 +5,15 @@
 // ALGIYI iyileştirir:
 //  - Netlik: 2,5 kHz üstünü ayırıp hafif doyurur → orta-tizde harmonik, "net" ses (exciter).
 //  - Hava: 9 kHz üstünü ayırıp doyurur → AAC'nin zayıflattığı en üst bölgede harmonik ("air").
+//  - Crossfeed (2026-11-30): kulaklıkta stereo ayrımını yumuşatır (BS2B tarzı).
+//  - Akıllı ses düzeyi (2026-11-30): şarkılar arası gürlüğü −14 LUFS'a eşitler (loudness.ts).
 //  - Kırpılma koruması: öngörülü (look-ahead) tepe sınırlayıcı; EQ/işlem yükseltince ya da örnekler
 //    arası tepe (inter-sample) 0 dBFS'i aşınca oluşan cızırtıyı önler. Tavan −1 dBTP.
 //
 // Güvenlik: çözülmüş ses yalnızca bu fonksiyonlardan geçer ve çalma yoluna döner; hiçbir yere
 // gönderilmez, saklanmaz (tests/guards ile denetlenir).
+
+import { loudness, loudnessStep, resetLoudness, type Loudness } from './loudness'
 
 // ---- Biquad (RBJ Audio EQ Cookbook) ---------------------------------------------------------------
 
@@ -196,6 +200,60 @@ export function limiterStep(l: Limiter, frame: Float32Array | number[]): void {
   l.pos = read
 }
 
+// ---- Crossfeed (2026-11-30, Ses Laboratuvarı 2) -------------------------------------------------------
+// BS2B tarzı: her kulağa karşı kanalın alçak geçirilmiş (1. derece), ≈ 0,3 ms gecikmeli kopyası karışır;
+// aynı miktar kendi kanalının aynı işlenmiş kopyasından çıkarılır:
+//   L' = L + k · (LPd(R) − LPd(L)),  k = g / (1 + g),  g = 10^(dB / 20)
+// Orta kanal (L = R) birebir değişmez; düşük frekansta karşı / doğrudan oranı ≈ g (seviye). Seviyeler
+// BS2B'nin bilinen ön ayarları (cmoy, jmeier, varsayılan).
+
+export const CROSSFEED_LEVELS = {
+  light: { hz: 650, db: -13.5 },
+  medium: { hz: 700, db: -6 },
+  strong: { hz: 700, db: -4.5 }
+} as const
+const CROSSFEED_DELAY_S = 0.0003
+const CROSSFEED_BY_INDEX = [
+  null,
+  CROSSFEED_LEVELS.light,
+  CROSSFEED_LEVELS.medium,
+  CROSSFEED_LEVELS.strong
+]
+
+export interface Crossfeed {
+  sampleRate: number
+  /** Kanal başına alçak geçiren durumu. */
+  lp: [number, number]
+  /** Kanal başına gecikme halkası. */
+  buf: [Float32Array, Float32Array]
+  pos: number
+}
+
+export function crossfeed(sampleRate: number): Crossfeed {
+  const d = Math.max(1, Math.round(CROSSFEED_DELAY_S * sampleRate))
+  return { sampleRate, lp: [0, 0], buf: [new Float32Array(d), new Float32Array(d)], pos: 0 }
+}
+
+/** Stereo kare (yerinde). Seviye 0 ya da tek kanal: dokunmaz. */
+export function crossfeedStep(cf: Crossfeed, frame: Float32Array, level: number): void {
+  const spec = CROSSFEED_BY_INDEX[level]
+  if (!spec || frame.length < 2) return
+  const a = 1 - Math.exp((-2 * Math.PI * spec.hz) / cf.sampleRate)
+  const g = Math.pow(10, spec.db / 20)
+  const k = g / (1 + g)
+  const l = frame[0]!
+  const r = frame[1]!
+  cf.lp[0] += a * (l - cf.lp[0])
+  cf.lp[1] += a * (r - cf.lp[1])
+  const dl = cf.buf[0][cf.pos]!
+  const dr = cf.buf[1][cf.pos]!
+  cf.buf[0][cf.pos] = cf.lp[0]
+  cf.buf[1][cf.pos] = cf.lp[1]
+  cf.pos = (cf.pos + 1) % cf.buf[0].length
+  frame[0] = l + k * (dr - dl)
+  frame[1] = r + k * (dl - dr)
+}
+
 // ---- Zincir -----------------------------------------------------------------------------------------
 
 export interface LabParams {
@@ -204,12 +262,22 @@ export interface LabParams {
   /** 0..1 */
   air: number
   limiter: boolean
+  /** 0 kapalı, 1 hafif, 2 orta, 3 güçlü. */
+  crossfeed: number
+  /** Akıllı ses düzeyi (loudness.ts). */
+  smartVolume: boolean
+  /** Şarkı değişince 0 ↔ 1 döner: ölçüm sıfırlanır. */
+  trackFlip: number
 }
 
 export interface LabChain {
   clarity: Exciter[]
   air: Exciter[]
   limiter: Limiter
+  crossfeed: Crossfeed
+  loudness: Loudness
+  /** Son görülen `trackFlip`. */
+  flip: number
   frame: Float32Array
 }
 
@@ -218,6 +286,9 @@ export function labChain(sampleRate: number, channels: number): LabChain {
     clarity: Array.from({ length: channels }, () => exciter(sampleRate, 2500, 2.2, 0.5)),
     air: Array.from({ length: channels }, () => exciter(sampleRate, 9000, 2.8, 0.7)),
     limiter: limiter(sampleRate, channels),
+    crossfeed: crossfeed(sampleRate),
+    loudness: loudness(sampleRate, channels),
+    flip: 0,
     frame: new Float32Array(channels)
   }
 }
@@ -227,6 +298,10 @@ export function processBlock(chain: LabChain, channels: Float32Array[], p: LabPa
   const count = channels.length
   const length = channels[0]?.length ?? 0
   const frame = chain.frame
+  if (p.trackFlip !== chain.flip) {
+    chain.flip = p.trackFlip
+    resetLoudness(chain.loudness)
+  }
   for (let i = 0; i < length; i++) {
     for (let c = 0; c < count; c++) {
       const ch = channels[c]!
@@ -235,6 +310,11 @@ export function processBlock(chain: LabChain, channels: Float32Array[], p: LabPa
       if (p.clarity > 0) y += exciterStep(chain.clarity[c]!, x, p.clarity)
       if (p.air > 0) y += exciterStep(chain.air[c]!, x, p.air)
       frame[c] = y
+    }
+    if (p.crossfeed > 0) crossfeedStep(chain.crossfeed, frame, p.crossfeed)
+    if (p.smartVolume) {
+      const g = loudnessStep(chain.loudness, frame)
+      if (g !== 1) for (let c = 0; c < count; c++) frame[c] = frame[c]! * g
     }
     if (p.limiter) limiterStep(chain.limiter, frame)
     for (let c = 0; c < count; c++) channels[c]![i] = frame[c]!

@@ -1,13 +1,13 @@
-import { EQ_MAX_DB } from '@shared/settings'
+import { EQ_BANDS_HZ, EQ_MAX_DB } from '@shared/settings'
 import { eqCurve } from './eqCurveGeometry'
 
 // Gözlemevi ekolayzırı (2026-11-27): kaydırıcıların üstünde frekans yanıtı eğrisi. Kaydırıcılarla
-// aynı ızgara (`.eq-curve-row`, observatory.css): ön kazanç sütununda dB ölçeği, eğri 10 bant
+// aynı ızgara (`.eq-curve-row`, observatory.css): ön kazanç sütununda dB ölçeği, eğri 31 bant
 // sütununun üstünde. Yalnızca görsel; değer kaydırıcılarda.
 
 const W = 1000
 const H = 170
-const COLUMNS = 10
+const COLUMNS = EQ_BANDS_HZ.length
 const PAD = 10
 const GRID_DB = [12, 6, 0, -6, -12] as const
 

@@ -56,7 +56,6 @@ export const en: Dictionary = {
   'error.backgroundCancelled': 'The background request was cancelled because the song changed.',
 
   'tray.tooltip': 'Riff Client',
-  'app.brand': 'Riff Client',
   'artist.kicker': 'Artist',
   'tray.show': 'Show window',
   'tray.playPause': 'Play / Pause',
@@ -93,7 +92,7 @@ export const en: Dictionary = {
   'settings.tab.equalizer': 'Equalizer',
   'settings.tab.audioLab': 'Audio Lab',
   'audioLab.intro':
-    'Apple Music gives this app at most 256 kbps AAC; detail that was discarded cannot come back. Audio Lab processes the sound on your computer to improve how it is perceived: clearer mids and highs, more air on top and peaks without distortion. Audio is only processed on its way to your speakers and is never stored.',
+    'Apple Music gives this app at most 256 kbps AAC; detail that was discarded cannot come back. Audio Lab processes the sound on your computer to improve how it is perceived: correction for your headphones, natural stereo, even loudness between songs, clearer mids and highs, more air on top and peaks without distortion. Audio is only processed on its way to your speakers and is never stored.',
   'audioLab.enabled': 'Audio Lab',
   'audioLab.enabledHint': 'When off, audio is not processed at all.',
   'audioLab.section.quality': 'Sound quality',
@@ -107,6 +106,40 @@ export const en: Dictionary = {
   'audioLab.limiterHint':
     'Prevents the crackle that appears when the equalizer or processing pushes the level up (−1 dBTP ceiling).',
   'audioLab.reset': 'Default values',
+  'audioLab.section.headphone': 'Headphones',
+  'audioLab.headphone': 'Headphone correction',
+  'audioLab.headphoneHint':
+    'Corrects your headphones’ frequency response. Import the ParametricEQ.txt file that the AutoEq project (github.com/jaakkopasanen/AutoEq) made for your model.',
+  'audioLab.headphone.none': 'No profile',
+  'audioLab.headphone.summary': '{count} filters · preamp {preamp} dB',
+  'audioLab.headphone.import': 'Import file…',
+  'audioLab.headphone.remove': 'Remove',
+  'audioLab.headphone.error.empty': 'The file is empty.',
+  'audioLab.headphone.error.tooLarge': 'The file is too large (16 KB max).',
+  'audioLab.headphone.error.format': 'This is not an AutoEq ParametricEQ.txt file.',
+  'audioLab.headphone.error.tooMany': 'The file has too many filters (20 max).',
+  'audioLab.headphone.error.range': 'A value in the file is outside the allowed range.',
+  'audioLab.section.stereo': 'Stereo and loudness',
+  'audioLab.crossfeed': 'Crossfeed',
+  'audioLab.crossfeedHint':
+    'Softens hard stereo separation on headphones, like listening to speakers: each ear gets a little bass from the other channel.',
+  'audioLab.crossfeed.off': 'Off',
+  'audioLab.crossfeed.light': 'Light',
+  'audioLab.crossfeed.medium': 'Medium',
+  'audioLab.crossfeed.strong': 'Strong',
+  'audioLab.smartVolume': 'Smart volume',
+  'audioLab.smartVolumeHint':
+    'Evens out loudness between songs (−14 LUFS). The level settles in the first seconds of a song; clipping protection runs while it is on.',
+  'audioLab.section.advanced': 'Advanced',
+  'audioLab.sampleRate': 'Sample rate',
+  'audioLab.sampleRateHint':
+    'Takes effect after restarting the app. 44.1 kHz matches the Apple Music source; Automatic uses your audio device’s rate.',
+  'audioLab.sampleRate.auto': 'Automatic',
+  'audioLab.sampleRate.44100': '44.1 kHz',
+  'audioLab.sampleRate.48000': '48 kHz',
+  'audioLab.compare': 'Compare',
+  'audioLab.compareHint':
+    'While held, all processing (including the equalizer) is off; release to bring it back.',
   'settings.tab.appearance': 'Appearance',
   'settings.tab.advanced': 'Advanced',
   'settings.tab.about': 'About',
@@ -194,7 +227,7 @@ export const en: Dictionary = {
     "If your Apple Account has content restrictions, this setting can't lift them.",
   'settings.eq.enabled': 'Equalizer',
   'settings.eq.enabledHint':
-    '10 bands from bass to treble; applies only to music played in this app.',
+    '31 bands (1/3 octave) from bass to treble; applies only to music played in this app.',
   'settings.eq.preset': 'Preset',
   'settings.eq.custom': 'Custom',
   'settings.eq.preamp': 'Preamp',

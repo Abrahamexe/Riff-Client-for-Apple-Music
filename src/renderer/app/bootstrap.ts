@@ -12,7 +12,12 @@ import { SearchController } from '@core/data/search'
 import { appleMusicLink, type LinkKind } from '@core/data/links'
 import { applyPlaybackSettings, SettingsClient } from '@core/settings/settings'
 import { bindEqualizer, Equalizer, type EqualizerBinding } from '@core/audio/equalizer'
-import { bindAudioLab, workletProcessor, type AudioLabBinding } from '@core/audio/lab/audioLab'
+import {
+  bindAudioLab,
+  sampleRateHz,
+  workletProcessor,
+  type AudioLabBinding
+} from '@core/audio/lab/audioLab'
 // Ses Laboratuvarı işlemcisi ayrı paket olarak (`'self'` kaynağından; CSP değişmez).
 import audioLabWorkletUrl from '@core/audio/lab/worklet.ts?worker&url'
 import { defaultSettings } from '@shared/settings'
@@ -75,7 +80,10 @@ export class App extends TypedEmitter<AppEvents> {
   readonly library = new LibraryClient()
   readonly background = new BackgroundClient()
   readonly settings = new SettingsClient()
-  readonly equalizer = new Equalizer()
+  /** Ses grafiğinin örnekleme hızı: ayarlar ilk yüklenince bir kez alınır (değişirse sonraki açılışta). */
+  private startupSampleRate: number | undefined
+  private sampleRateCaptured = false
+  readonly equalizer = new Equalizer(undefined, () => this.startupSampleRate)
   private playerInstance: Player | null = null
   private searchInstance: SearchController | null = null
   private signedInState: boolean | null = null
@@ -85,6 +93,11 @@ export class App extends TypedEmitter<AppEvents> {
 
   constructor(private readonly info: AppInfo) {
     super()
+  }
+
+  /** Ses Laboratuvarı → Karşılaştır (A/B): basılıyken EQ ve tüm işlemler kapalı. */
+  setAudioBypass(on: boolean): void {
+    this.labBinding?.setBypass(on)
   }
 
   /** Uygulama adı ve sürümü (Ayarlar → Hakkında). */
@@ -219,6 +232,11 @@ export class App extends TypedEmitter<AppEvents> {
   private async loadSettings(): Promise<void> {
     try {
       await this.settings.load()
+      const s = this.settings.current
+      if (s && !this.sampleRateCaptured) {
+        this.sampleRateCaptured = true
+        this.startupSampleRate = sampleRateHz(s.audioLab.sampleRate)
+      }
     } catch (err) {
       this.fail(err, 'Ayarlar okunamadı')
     }

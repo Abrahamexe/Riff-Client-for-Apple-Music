@@ -84,8 +84,8 @@ describe('SettingsService (3.B3)', () => {
       {
         equalizer: {
           customPresets: [
-            { id: 'a', name: 'A', preamp: 0, bands: Array(10).fill(0) },
-            { id: 'a', name: 'B', preamp: 0, bands: Array(10).fill(0) }
+            { id: 'a', name: 'A', preamp: 0, bands: Array(31).fill(0) },
+            { id: 'a', name: 'B', preamp: 0, bands: Array(31).fill(0) }
           ]
         }
       }
@@ -94,7 +94,7 @@ describe('SettingsService (3.B3)', () => {
       'yerleşik kimlik',
       {
         equalizer: {
-          customPresets: [{ id: 'flat', name: 'X', preamp: 0, bands: Array(10).fill(0) }]
+          customPresets: [{ id: 'flat', name: 'X', preamp: 0, bands: Array(31).fill(0) }]
         }
       }
     ],
@@ -102,7 +102,7 @@ describe('SettingsService (3.B3)', () => {
       'yerleşik kimlik (P1 hazır ayarı)',
       {
         equalizer: {
-          customPresets: [{ id: 'bass-boost', name: 'X', preamp: 0, bands: Array(10).fill(0) }]
+          customPresets: [{ id: 'bass-boost', name: 'X', preamp: 0, bands: Array(31).fill(0) }]
         }
       }
     ]
@@ -147,7 +147,14 @@ describe('SettingsService (3.B3)', () => {
 
   it('EQ: kendi hazır ayarı kaydedilir; silinince ona bağlı seçimler temizlenir', () => {
     const { service } = setup()
-    const preset = { id: 'gece', name: 'Gece', preamp: -3, bands: [3, 2, 1, 0, 0, 0, 0, 1, 2, 3] }
+    const preset = {
+      id: 'gece',
+      name: 'Gece',
+      preamp: -3,
+      bands: [
+        3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0, 0, 0, 1, 2, 3, 3
+      ]
+    }
     service.update({
       equalizer: {
         enabled: true,

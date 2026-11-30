@@ -1,8 +1,9 @@
 import { EQ_BANDS_HZ, findPreset, type EqualizerSettings } from '@shared/settings'
+import { MAX_HEADPHONE_FILTERS, type HeadphoneProfile } from '@shared/headphoneEq'
 import type { Player } from '../musickit/player'
 
 // Ekolayzır (PLAN 3.B3). MusicKit'in <audio> öğesi Web Audio'ya bağlanır:
-//   kaynak → preamp (Gain) → 10 × peaking Biquad (32 Hz … 16 kHz) → [Ses Laboratuvarı] → son kat → çıkış
+//   kaynak → kulaklık düzeltmesi (Gain + 20 Biquad) → preamp (Gain) → 31 × peaking Biquad (1/3 oktav, 20 Hz … 20 kHz) → [Ses Laboratuvarı] → son kat → çıkış
 // Ses Laboratuvarı (2026-10-30, core/audio/lab) yalnızca ilk açıldığında araya eklenir (`useProcessor`).
 // Fizibilite (MANUAL_TESTS 3.B3): Widevine korumalı ses grafiğe sessizleşmeden geliyor; filtreler ve
 // preamp etkili; `music.volume` grafikten önce uygulanır (ses kontrolü EQ'dan bağımsız).
@@ -12,8 +13,8 @@ import type { Player } from '../musickit/player'
 //    Grafik kurulduktan sonra EQ kapatılırsa kazançlar nötr (0 dB) yapılır — öğe sökülemez.
 //  - Şarkıya özel hazır ayar (Apple: Özellikler → Seçenekler → Ekolayzır) genel ayarı geçersiz kılar.
 
-/** Bir oktav genişliğinde tepe filtresi (10 bantlı grafik EQ için). */
-const BAND_Q = 1.41
+/** 1/3 oktav genişliğinde tepe filtresi (31 bantlı grafik EQ, 2026-11-30; önceki 10 bant için 1,41). */
+export const BAND_Q = 4.32
 
 export interface ParamLike {
   value: number
@@ -51,10 +52,22 @@ export interface AudioContextLike {
   resume(): Promise<void>
 }
 
+/** `AudioContext` oluşturma seçenekleri (yalnızca kullandıklarımız). */
+export interface ContextOptions {
+  sampleRate?: number
+  latencyHint: 'playback'
+}
+
 export const dbToGain = (db: number): number => Math.pow(10, db / 20)
 
 export class Equalizer {
   private ctx: AudioContextLike | null = null
+  /** Kulaklık düzeltmesi (2026-11-30): grafiğin girişi; ön kazanç + en fazla 20 filtre. */
+  private hpPreamp: GainNodeLike | null = null
+  private hpFilters: BiquadNodeLike[] = []
+  private headphone: HeadphoneProfile | null = null
+  private gains: { preamp: number; bands: readonly number[] } | null = null
+  private bypass = false
   private preamp: GainNodeLike | null = null
   private bands: BiquadNodeLike[] = []
   /** Grafiğin son katı (çıkış + ölçüm dalı buradan); işlemci bantlarla bunun arasına girer. */
@@ -64,7 +77,16 @@ export class Equalizer {
   private samples: Uint8Array | null = null
   private readonly attached = new WeakSet<HTMLMediaElement>()
 
-  constructor(private readonly createContext: () => AudioContextLike = () => new AudioContext()) {}
+  /**
+   * `sampleRate` (2026-11-30, Ses Laboratuvarı 2): grafik kurulurken BİR KEZ okunur. Öğe başka bir bağlama
+   * bağlanamadığı için hız ancak uygulama yeniden açılınca değişir (ayar ipucunda yazıyor). Gözlem
+   * (MANUAL_TESTS): aygıt 48 kHz; 44,1 kHz istenince bağlam 44,1 kHz açılıyor.
+   */
+  constructor(
+    private readonly createContext: (opts: ContextOptions) => AudioContextLike = (opts) =>
+      new AudioContext(opts),
+    private readonly sampleRate: () => number | undefined = () => undefined
+  ) {}
 
   get active(): boolean {
     return this.ctx !== null
@@ -74,13 +96,51 @@ export class Equalizer {
   attach(element: HTMLMediaElement): void {
     if (this.attached.has(element)) return
     const ctx = this.ensureGraph()
-    ctx.createMediaElementSource(element).connect(this.preamp!)
+    ctx.createMediaElementSource(element).connect(this.hpPreamp!)
     this.attached.add(element)
+  }
+
+  /**
+   * Kulaklık düzeltmesi profili (`null` = nötr). Grafik yoksa saklanır, kurulunca uygulanır. AutoEq raf
+   * filtrelerinin Q'su (0,70 ≈ eğim 1) Web Audio'da yok sayılır: raf eğimi sabittir.
+   */
+  setHeadphone(profile: HeadphoneProfile | null): void {
+    this.headphone = profile
+    this.applyHeadphone()
+  }
+
+  private applyHeadphone(): void {
+    if (!this.ctx) return
+    const profile = this.bypass ? null : this.headphone
+    this.hpPreamp!.gain.value = profile ? dbToGain(profile.preampDb) : 1
+    this.hpFilters.forEach((f, i) => {
+      const spec = profile?.filters[i]
+      f.type = spec?.type ?? 'peaking'
+      f.frequency.value = spec?.hz ?? 1000
+      f.Q.value = spec?.q ?? 1
+      f.gain.value = spec?.gainDb ?? 0
+    })
   }
 
   /** dB değerleri; `null` = nötr (EQ kapalı). Grafik yoksa bir şey yapmaz. */
   setGains(values: { preamp: number; bands: readonly number[] } | null): void {
+    this.gains = values
+    this.applyGains()
+  }
+
+  /**
+   * Karşılaştırma (A/B, 2026-11-30): açıkken kulaklık düzeltmesi ve EQ nötr; kapanınca son değerler aynen
+   * döner. Bu sırada gelen değişiklikler saklanır, bırakınca uygulanır.
+   */
+  setBypass(on: boolean): void {
+    this.bypass = on
+    this.applyHeadphone()
+    this.applyGains()
+  }
+
+  private applyGains(): void {
     if (!this.ctx) return
+    const values = this.bypass ? null : this.gains
     this.preamp!.gain.value = values ? dbToGain(values.preamp) : 1
     this.bands.forEach((b, i) => (b.gain.value = values ? (values.bands[i] ?? 0) : 0))
   }
@@ -140,9 +200,23 @@ export class Equalizer {
 
   private ensureGraph(): AudioContextLike {
     if (this.ctx) return this.ctx
-    const ctx = this.createContext()
+    const rate = this.sampleRate()
+    const ctx = this.createContext(
+      rate ? { sampleRate: rate, latencyHint: 'playback' } : { latencyHint: 'playback' }
+    )
+    const hpPreamp = ctx.createGain()
+    let node: AudioNodeLike = hpPreamp
+    this.hpFilters = Array.from({ length: MAX_HEADPHONE_FILTERS }, () => {
+      const f = ctx.createBiquadFilter()
+      f.type = 'peaking'
+      f.gain.value = 0
+      node.connect(f)
+      node = f
+      return f
+    })
     const preamp = ctx.createGain()
-    let node: AudioNodeLike = preamp
+    node.connect(preamp)
+    node = preamp
     this.bands = EQ_BANDS_HZ.map((hz) => {
       const band = ctx.createBiquadFilter()
       band.type = 'peaking'
@@ -164,8 +238,11 @@ export class Equalizer {
       this.analyser = analyser
     }
     this.ctx = ctx
+    this.hpPreamp = hpPreamp
     this.preamp = preamp
     this.post = post
+    this.applyHeadphone()
+    this.applyGains()
     return ctx
   }
 }

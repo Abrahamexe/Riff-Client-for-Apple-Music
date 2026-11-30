@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defaultSettings, EQ_BANDS_HZ, type EqualizerSettings } from '@shared/settings'
+import { expandLegacyBands } from '@shared/eqBands'
+import { MAX_HEADPHONE_FILTERS } from '@shared/headphoneEq'
 import { TypedEmitter } from '../emitter'
 import type { PlayerEvents } from '../musickit/player'
 import {
@@ -8,7 +10,9 @@ import {
   effectiveGains,
   Equalizer,
   type AudioContextLike,
-  type AudioNodeLike
+  type AudioNodeLike,
+  type BiquadNodeLike,
+  type GainNodeLike
 } from './equalizer'
 
 function fakeContext() {
@@ -47,17 +51,32 @@ const eqWith = (over: Partial<EqualizerSettings>): EqualizerSettings => ({
 })
 
 describe('Equalizer (3.B3)', () => {
-  it('grafik: kaynak → preamp → 10 peaking bant (32 Hz…16 kHz) → çıkış; öğe bir kez bağlanır', () => {
+  it('grafik: kaynak → preamp → 31 peaking bant (1/3 oktav, 20 Hz…20 kHz) → çıkış; öğe bir kez bağlanır', () => {
     const fake = fakeContext()
-    const eq = new Equalizer(() => fake.ctx)
+    const made: BiquadNodeLike[] = []
+    const create = fake.ctx.createBiquadFilter.bind(fake.ctx)
+    const ctx: AudioContextLike = {
+      ...fake.ctx,
+      createMediaElementSource: fake.ctx.createMediaElementSource,
+      createBiquadFilter: () => {
+        const b = create()
+        made.push(b)
+        return b
+      }
+    }
+    const eq = new Equalizer(() => ctx)
     const el = {} as HTMLMediaElement
     eq.attach(el)
     eq.attach(el)
     expect(fake.ctx.createMediaElementSource).toHaveBeenCalledTimes(1)
     expect(fake.edges[0]).toEqual(['gain0', 'bq1'])
-    expect(fake.edges.at(-3)).toEqual(['bq10', 'gain11'])
-    expect(fake.edges.at(-2)).toEqual(['gain11', 'out'])
-    expect(fake.edges.at(-1)).toEqual(['src12', 'gain0'])
+    expect(fake.edges.at(-3)).toEqual(['bq52', 'gain53'])
+    expect(fake.edges.at(-2)).toEqual(['gain53', 'out'])
+    expect(fake.edges.at(-1)).toEqual(['src54', 'gain0'])
+    const bands = made.slice(MAX_HEADPHONE_FILTERS)
+    expect(bands.map((b) => b.frequency.value)).toEqual([...EQ_BANDS_HZ])
+    expect(bands.every((b) => b.type === 'peaking' && b.Q.value === 4.32)).toBe(true)
+    expect(fake.edges).toContainEqual(['bq20', 'gain21'])
   })
 
   it('Ses Laboratuvarı: işlemci EQ ile son kat arasına bir kez girer; grafik yoksa eklenmez', async () => {
@@ -75,8 +94,115 @@ describe('Equalizer (3.B3)', () => {
     await eq.useProcessor(make)
     expect(make).toHaveBeenCalledTimes(1)
     expect(node).toBeDefined()
-    expect(fake.edges).toContainEqual(['bq10', 'lab'])
-    expect(fake.edges).toContainEqual(['lab', 'gain11'])
+    expect(fake.edges).toContainEqual(['bq52', 'lab'])
+    expect(fake.edges).toContainEqual(['lab', 'gain53'])
+  })
+
+  it('kulaklık katmanı: profil filtreleri sırayla; kalanlar ve null nötr', () => {
+    const fake = fakeContext()
+    const made: BiquadNodeLike[] = []
+    const gains: { gain: { value: number } }[] = []
+    const ctx: AudioContextLike = {
+      ...fake.ctx,
+      createMediaElementSource: fake.ctx.createMediaElementSource,
+      createBiquadFilter: () => {
+        const b = fake.ctx.createBiquadFilter()
+        made.push(b)
+        return b
+      },
+      createGain: () => {
+        const g = fake.ctx.createGain()
+        gains.push(g)
+        return g
+      }
+    }
+    const eq = new Equalizer(() => ctx)
+    eq.setHeadphone({
+      name: 'X',
+      preampDb: -6.2,
+      filters: [
+        { type: 'lowshelf', hz: 105, gainDb: -3.2, q: 0.7 },
+        { type: 'peaking', hz: 2448, gainDb: 6.9, q: 2.46 }
+      ]
+    })
+    eq.attach({} as HTMLMediaElement)
+    expect(made[0]).toMatchObject({
+      type: 'lowshelf',
+      frequency: { value: 105 },
+      gain: { value: -3.2 }
+    })
+    expect(made[1]).toMatchObject({
+      type: 'peaking',
+      frequency: { value: 2448 },
+      Q: { value: 2.46 }
+    })
+    expect(made[2]).toMatchObject({ type: 'peaking', gain: { value: 0 } })
+    expect(gains[0]!.gain.value).toBeCloseTo(dbToGain(-6.2), 6)
+    eq.setHeadphone(null)
+    expect(made.slice(0, MAX_HEADPHONE_FILTERS).every((b) => b.gain.value === 0)).toBe(true)
+    expect(gains[0]!.gain.value).toBe(1)
+  })
+
+  it('örnekleme hızı: grafik kurulurken bir kez okunur; sonradan değişmesi bağlamı yeniden kurmaz', () => {
+    const fake = fakeContext()
+    const opts: { sampleRate?: number; latencyHint?: string }[] = []
+    let rate: number | undefined = 44100
+    const eq = new Equalizer(
+      (o) => {
+        opts.push(o)
+        return fake.ctx
+      },
+      () => rate
+    )
+    eq.attach({} as HTMLMediaElement)
+    rate = 48000
+    eq.attach({} as HTMLMediaElement)
+    expect(opts).toEqual([{ sampleRate: 44100, latencyHint: 'playback' }])
+    const auto: object[] = []
+    new Equalizer((o) => {
+      auto.push(o)
+      return fakeContext().ctx
+    }).attach({} as HTMLMediaElement)
+    expect(auto).toEqual([{ latencyHint: 'playback' }])
+  })
+
+  it('karşılaştırma (baypas): basılıyken her şey nötr; bırakınca son değerler aynen döner', () => {
+    const fake = fakeContext()
+    const made: BiquadNodeLike[] = []
+    const gains: GainNodeLike[] = []
+    const ctx: AudioContextLike = {
+      ...fake.ctx,
+      createMediaElementSource: fake.ctx.createMediaElementSource,
+      createBiquadFilter: () => {
+        const b = fake.ctx.createBiquadFilter()
+        made.push(b)
+        return b
+      },
+      createGain: () => {
+        const g = fake.ctx.createGain()
+        gains.push(g)
+        return g
+      }
+    }
+    const eq = new Equalizer(() => ctx)
+    eq.attach({} as HTMLMediaElement)
+    const profile = {
+      name: 'X',
+      preampDb: -6,
+      filters: [{ type: 'peaking' as const, hz: 1000, gainDb: 5, q: 1 }]
+    }
+    eq.setHeadphone(profile)
+    eq.setGains({ preamp: -3, bands: EQ_BANDS_HZ.map(() => 2) })
+    eq.setBypass(true)
+    const neutral = (): boolean =>
+      made.every((b) => b.gain.value === 0) && gains.slice(0, 2).every((g) => g.gain.value === 1)
+    expect(neutral()).toBe(true)
+    eq.setGains({ preamp: -1, bands: EQ_BANDS_HZ.map(() => 4) })
+    expect(neutral()).toBe(true)
+    eq.setBypass(false)
+    expect(made[0]!.gain.value).toBe(5)
+    expect(made[MAX_HEADPHONE_FILTERS]!.gain.value).toBe(4)
+    expect(gains[1]!.gain.value).toBeCloseTo(dbToGain(-1), 6)
   })
 
   it('kazançlar: dB → doğrusal preamp, bantlar dB; null → nötr', () => {
@@ -91,20 +217,20 @@ describe('Equalizer (3.B3)', () => {
   })
 
   it('etkin değerler: kapalı → null; şarkıya özel hazır ayar genel ayarı geçersiz kılar', () => {
-    const preset = { id: 'gece', name: 'Gece', preamp: -2, bands: Array(10).fill(4) as number[] }
+    const preset = { id: 'gece', name: 'Gece', preamp: -2, bands: Array(31).fill(4) as number[] }
     const eq = eqWith({
       enabled: true,
       preamp: 1,
-      bands: Array(10).fill(1) as number[],
+      bands: Array(31).fill(1) as number[],
       customPresets: [preset],
       songPresets: { '42': 'gece', '43': 'flat', '44': 'bass-boost' }
     })
     expect(effectiveGains({ ...eq, enabled: false }, '42')).toBeNull()
     expect(effectiveGains(eq, '42')).toMatchObject({ preamp: -2, bands: preset.bands })
-    expect(effectiveGains(eq, '43')).toMatchObject({ preamp: 0, bands: Array(10).fill(0) })
+    expect(effectiveGains(eq, '43')).toMatchObject({ preamp: 0, bands: Array(31).fill(0) })
     expect(effectiveGains(eq, '44')).toMatchObject({
       preamp: -6,
-      bands: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]
+      bands: expandLegacyBands([6, 5, 4, 2, 0, 0, 0, 0, 0, 0])
     })
     expect(effectiveGains(eq, '99')).toEqual({ preamp: 1, bands: eq.bands })
   })
@@ -146,7 +272,7 @@ describe('bindEqualizer (3.B3)', () => {
 
   it('çalan şarkı değişince şarkıya özel ayar uygulanır; söküldükten sonra olay dinlenmez', () => {
     const spy = vi.spyOn(Equalizer.prototype, 'setGains')
-    const preset = { id: 'p1', name: 'P', preamp: 5, bands: Array(10).fill(2) as number[] }
+    const preset = { id: 'p1', name: 'P', preamp: 5, bands: Array(31).fill(2) as number[] }
     const { player, binding } = setup(
       eqWith({ enabled: true, customPresets: [preset], songPresets: { '7': 'p1' } })
     )
@@ -184,7 +310,7 @@ describe('ses düzeyi analizi (büyük oynatıcı, 2026-10-14)', () => {
     const eq = new Equalizer(() => ctx)
     expect(eq.level()).toBe(0)
     eq.startAnalysis([{} as HTMLMediaElement])
-    expect(fake.edges).toContainEqual(['gain11', 'an'])
+    expect(fake.edges).toContainEqual(['gain53', 'an'])
     expect(analyser.connect).not.toHaveBeenCalled()
     expect(ctx.resume).toHaveBeenCalled()
     expect(eq.level()).toBe(0)

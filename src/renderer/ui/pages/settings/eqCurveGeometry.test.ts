@@ -17,6 +17,12 @@ describe('Gözlemevi ekolayzır eğrisi (2026-11-27)', () => {
     expect(g.points[9]!.x).toBe(1050)
   })
 
+  it('31 bant: ön kazanç sütunundan sonra 31 nokta, son nokta son sütunun ortasında', () => {
+    const g = eqCurve(Array(31).fill(0), { ...OPTS, width: 3200, columns: 32 })
+    expect(g.points).toHaveLength(31)
+    expect(g.points[30]!.x).toBe(3150)
+  })
+
   it('artı kazanç yukarı, eksi aşağı; sınır dışı kırpılır, geçersiz değer 0 sayılır', () => {
     const g = eqCurve([12, -12, 24, Number.NaN], { ...OPTS, columns: 4, firstColumn: 0 })
     expect(g.points[0]!.y).toBe(10)

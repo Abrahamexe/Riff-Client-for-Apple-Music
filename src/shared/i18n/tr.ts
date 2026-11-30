@@ -54,7 +54,6 @@ export const tr = {
 
   // --- Tray ve pencere (PLAN 1.8a) -----------------------------------------------------------
   'tray.tooltip': 'Riff Client',
-  'app.brand': 'Riff Client',
   'artist.kicker': 'Sanatçı',
   'tray.show': 'Pencereyi göster',
   'tray.playPause': 'Çal / Duraklat',
@@ -91,7 +90,7 @@ export const tr = {
   'settings.tab.equalizer': 'Ekolayzır',
   'settings.tab.audioLab': 'Ses Laboratuvarı',
   'audioLab.intro':
-    'Apple Music bu uygulamaya en fazla 256 kbps AAC verir; atılan ayrıntı geri gelmez. Ses Laboratuvarı sesi bilgisayarında işleyerek algıyı iyileştirir: daha net orta-tiz, daha havadar üst bölge ve cızırtısız tepe noktaları. Ses yalnızca çalma yolunda işlenir, hiçbir yere kaydedilmez.',
+    'Apple Music bu uygulamaya en fazla 256 kbps AAC verir; atılan ayrıntı geri gelmez. Ses Laboratuvarı sesi bilgisayarında işleyerek algıyı iyileştirir: kulaklığına göre düzeltme, doğal stereo, şarkılar arası eşit ses düzeyi, daha net orta-tiz, daha havadar üst bölge ve cızırtısız tepe noktaları. Ses yalnızca çalma yolunda işlenir, hiçbir yere kaydedilmez.',
   'audioLab.enabled': 'Ses Laboratuvarı',
   'audioLab.enabledHint': 'Kapalıyken ses hiç işlenmez.',
   'audioLab.section.quality': 'Ses kalitesi',
@@ -105,6 +104,40 @@ export const tr = {
   'audioLab.limiterHint':
     'Ekolayzır ya da işlem sesi yükseltince oluşan cızırtıyı önler (−1 dBTP tavan).',
   'audioLab.reset': 'Varsayılan değerler',
+  'audioLab.section.headphone': 'Kulaklık',
+  'audioLab.headphone': 'Kulaklık düzeltmesi',
+  'audioLab.headphoneHint':
+    'Kulaklığının frekans hatasını düzeltir. AutoEq projesinin (github.com/jaakkopasanen/AutoEq) kulaklığın için ürettiği ParametricEQ.txt dosyasını içe aktar.',
+  'audioLab.headphone.none': 'Profil yok',
+  'audioLab.headphone.summary': '{count} filtre · ön kazanç {preamp} dB',
+  'audioLab.headphone.import': 'Dosya içe aktar…',
+  'audioLab.headphone.remove': 'Kaldır',
+  'audioLab.headphone.error.empty': 'Dosya boş.',
+  'audioLab.headphone.error.tooLarge': 'Dosya çok büyük (en fazla 16 KB).',
+  'audioLab.headphone.error.format': 'Bu bir AutoEq ParametricEQ.txt dosyası değil.',
+  'audioLab.headphone.error.tooMany': 'Dosyada çok fazla filtre var (en fazla 20).',
+  'audioLab.headphone.error.range': 'Dosyadaki değerlerden biri izin verilen aralığın dışında.',
+  'audioLab.section.stereo': 'Stereo ve ses düzeyi',
+  'audioLab.crossfeed': 'Crossfeed',
+  'audioLab.crossfeedHint':
+    'Kulaklıkta sert stereo ayrımını hoparlörden dinler gibi yumuşatır: her kulağa diğer kanaldan biraz bas karışır.',
+  'audioLab.crossfeed.off': 'Kapalı',
+  'audioLab.crossfeed.light': 'Hafif',
+  'audioLab.crossfeed.medium': 'Orta',
+  'audioLab.crossfeed.strong': 'Güçlü',
+  'audioLab.smartVolume': 'Akıllı ses düzeyi',
+  'audioLab.smartVolumeHint':
+    'Şarkılar arasında ses seviyesini eşitler (−14 LUFS). Seviye şarkının ilk saniyelerinde oturur; açıkken kırpılma koruması da çalışır.',
+  'audioLab.section.advanced': 'Gelişmiş',
+  'audioLab.sampleRate': 'Örnekleme hızı',
+  'audioLab.sampleRateHint':
+    'Uygulama yeniden açılınca geçerli olur. 44,1 kHz Apple Music kaynağıyla aynıdır; Otomatik ses aygıtının hızını kullanır.',
+  'audioLab.sampleRate.auto': 'Otomatik',
+  'audioLab.sampleRate.44100': '44,1 kHz',
+  'audioLab.sampleRate.48000': '48 kHz',
+  'audioLab.compare': 'Karşılaştır',
+  'audioLab.compareHint':
+    'Basılı tuttuğun sürece tüm işlemler (ekolayzır dahil) kapanır; bırakınca geri gelir.',
   'settings.tab.appearance': 'Görünüm',
   'settings.tab.advanced': 'Gelişmiş',
   'settings.tab.about': 'Hakkında',
@@ -191,7 +224,8 @@ export const tr = {
   'settings.restrictions.explicitHint':
     'Apple hesabında içerik kısıtlaması varsa bu ayar onu kaldıramaz.',
   'settings.eq.enabled': 'Ekolayzır',
-  'settings.eq.enabledHint': 'Bastan tize 10 bant; yalnızca bu uygulamada çalan müziğe uygulanır.',
+  'settings.eq.enabledHint':
+    'Bastan tize 31 bant (1/3 oktav); yalnızca bu uygulamada çalan müziğe uygulanır.',
   'settings.eq.preset': 'Hazır ayar',
   'settings.eq.custom': 'Özel',
   'settings.eq.preamp': 'Ön yükseltici',

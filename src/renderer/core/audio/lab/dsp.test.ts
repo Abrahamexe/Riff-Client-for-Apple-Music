@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   biquadStep,
+  CROSSFEED_LEVELS,
+  crossfeed,
+  crossfeedStep,
   exciter,
   exciterStep,
   highpass,
@@ -98,7 +101,14 @@ describe('processBlock', () => {
     const r = sine(660, 0.5, 128)
     const left = Float32Array.from(l)
     const right = Float32Array.from(r)
-    processBlock(chain, [left, right], { clarity: 0, air: 0, limiter: false })
+    processBlock(chain, [left, right], {
+      clarity: 0,
+      air: 0,
+      limiter: false,
+      crossfeed: 0,
+      smartVolume: false,
+      trackFlip: 0
+    })
     expect([...left]).toEqual([...l])
     expect([...right]).toEqual([...r])
   })
@@ -109,7 +119,14 @@ describe('processBlock', () => {
     for (let b = 0; b < 100; b++) {
       const left = sine(6000, 1, 128, b)
       const right = sine(9000, 1, 128, b)
-      processBlock(chain, [left, right], { clarity: 1, air: 1, limiter: true })
+      processBlock(chain, [left, right], {
+        clarity: 1,
+        air: 1,
+        limiter: true,
+        crossfeed: 3,
+        smartVolume: true,
+        trackFlip: 0
+      })
       max = Math.max(max, peak(left), peak(right))
     }
     expect(max).toBeLessThanOrEqual(chain.limiter.ceiling + 1e-6)
@@ -126,9 +143,70 @@ describe('processBlock', () => {
         left[i] = Math.sin(i + b)
         right[i] = Math.cos(i + b)
       }
-      processBlock(chain, [left, right], { clarity: 0.5, air: 0.5, limiter: true })
+      processBlock(chain, [left, right], {
+        clarity: 0.5,
+        air: 0.5,
+        limiter: true,
+        crossfeed: 2,
+        smartVolume: true,
+        trackFlip: 0
+      })
     }
     // 1000 ms'lik sesi işlemek bunun çok altında sürmeli (CPU payı).
     expect(performance.now() - t0).toBeLessThan(250)
+  })
+})
+
+describe('crossfeed (BS2B tarzı, 2026-11-30)', () => {
+  const run = (left: Float32Array, right: Float32Array, level: 0 | 1 | 2 | 3) => {
+    const cf = crossfeed(SR)
+    const outL = new Float32Array(left.length)
+    const outR = new Float32Array(left.length)
+    const frame = new Float32Array(2)
+    for (let i = 0; i < left.length; i++) {
+      frame[0] = left[i]!
+      frame[1] = right[i]!
+      crossfeedStep(cf, frame, level)
+      outL[i] = frame[0]
+      outR[i] = frame[1]
+    }
+    return { outL, outR }
+  }
+  const db = (a: number, b: number): number => 20 * Math.log10(a / b)
+
+  it('seviye 0 ve tek kanal: birebir aynı', () => {
+    const x = sine(200, 0.5, 4800)
+    const { outL, outR } = run(x, new Float32Array(4800), 0)
+    expect(outL).toEqual(x)
+    expect(outR.every((v) => v === 0)).toBe(true)
+    const cf = crossfeed(SR)
+    const mono = Float32Array.of(0.3)
+    crossfeedStep(cf, mono, 3)
+    expect(mono[0]).toBeCloseTo(0.3, 7)
+  })
+
+  it('orta kanal (L = R) değişmez: düz yanıt', () => {
+    for (const hz of [100, 5000]) {
+      const x = sine(hz, 0.5, 9600)
+      const { outL } = run(x, x, 3)
+      expect(Math.abs(db(rms(outL, 4800), rms(x, 4800)))).toBeLessThan(0.5)
+    }
+  })
+
+  it('sert sol bas (60 Hz): sağa seviye kadar karışır (Orta ≈ −6 dB); 10 kHz neredeyse hiç', () => {
+    const x = sine(60, 0.5, 9600)
+    const { outL, outR } = run(x, new Float32Array(9600), 2)
+    expect(db(rms(outR, 4800), rms(outL, 4800))).toBeCloseTo(CROSSFEED_LEVELS.medium.db, 0)
+    const hi = sine(10_000, 0.5, 9600)
+    const h = run(hi, new Float32Array(9600), 2)
+    expect(db(rms(h.outR, 4800), rms(h.outL, 4800))).toBeLessThan(-20)
+  })
+
+  it('karşı kanal ≈ 0,3 ms gecikmeli', () => {
+    const imp = new Float32Array(100)
+    imp[0] = 1
+    const { outR } = run(imp, new Float32Array(100), 3)
+    const first = outR.findIndex((v) => v !== 0)
+    expect(Math.abs(first - Math.round(0.0003 * SR))).toBeLessThanOrEqual(1)
   })
 })

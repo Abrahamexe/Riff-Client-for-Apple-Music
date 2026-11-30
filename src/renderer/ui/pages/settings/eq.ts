@@ -1,4 +1,5 @@
 import {
+  EQ_BANDS_HZ,
   EQ_MAX_DB,
   MAX_CUSTOM_PRESETS,
   findPreset,
@@ -56,5 +57,11 @@ export function deleteCustomPreset(eq: EqualizerSettings, id: string): SettingsP
   }
 }
 
-/** Bant etiketi: 32, 64 … 1K, 2K … 16K. */
+/** Bant etiketi: 20, 31.5 … 1K, 1.25K … 20K. */
 export const bandLabel = (hz: number): string => (hz >= 1000 ? `${hz / 1000}K` : String(hz))
+
+/** 31 bantta kaydırıcı altı etiketi üç bantta bir (sığsın diye); diğerlerinde `null`. */
+export function bandCaption(index: number): string | null {
+  const hz = EQ_BANDS_HZ[index]
+  return hz !== undefined && index % 3 === 0 ? bandLabel(hz) : null
+}

@@ -9,11 +9,19 @@ import {
   EQ_MAX_DB,
   TWEAK_LIMITS,
   defaultSettings,
+  type CrossfeedLevel,
   type LanguagePreference,
+  type SampleRateSetting,
   type Settings,
   type SettingsPatch,
   type ThemeMode
 } from '@shared/settings'
+import {
+  MAX_PROFILE_BYTES,
+  parseParametricEq,
+  type HeadphoneProfile,
+  type ParseFailure
+} from '@shared/headphoneEq'
 import { i18n } from '@core/i18n'
 import { useApp, useSettings } from '../../context'
 import { BrandMark } from '../../components/BrandMark'
@@ -23,6 +31,7 @@ import { EASE_OUT } from '../../shell/motion'
 import { SHORTCUTS } from '../../shell/shortcuts'
 import { ABOUT_SOURCES as SOURCES, CC_BY_SA_URL } from './aboutSources'
 import {
+  bandCaption,
   bandLabel,
   choosePreset,
   deleteCustomPreset,
@@ -438,7 +447,8 @@ function ActionButton({ run, disabled }: { run: () => Promise<unknown>; disabled
 }
 
 /**
- * Ses Laboratuvarı (2026-10-30, core/audio/lab): ana anahtar + kaliteye yönelik üç işlem. Kapalıyken
+ * Ses Laboratuvarı (2026-10-30; 2. sürüm 2026-11-30): ana anahtar + kulaklık düzeltmesi, crossfeed, akıllı ses,
+ * Netlik / Hava / kırpılma koruması, örnekleme hızı ve Karşılaştır (A/B). Kapalıyken
  * işlemci yüklenmez; açıkken değerler anında uygulanır.
  */
 function AudioLabTab({ settings }: { settings: Settings }) {
@@ -470,6 +480,43 @@ function AudioLabTab({ settings }: { settings: Settings }) {
         </Row>
       </Card>
       <Card className={lab.enabled ? '' : 'settings-card--muted'}>
+        <h3 className="settings-card__title">{i18n.t('audioLab.section.headphone')}</h3>
+        <Row label="audioLab.headphone" hint="audioLab.headphoneHint">
+          <Switch
+            on={lab.headphone.enabled}
+            label="audioLab.headphone"
+            onChange={(v) => set({ headphone: { ...lab.headphone, enabled: v } })}
+          />
+        </Row>
+        <HeadphoneImport
+          profile={lab.headphone.profile}
+          onChange={(profile) => set({ headphone: { enabled: profile !== null, profile } })}
+        />
+      </Card>
+      <Card className={lab.enabled ? '' : 'settings-card--muted'}>
+        <h3 className="settings-card__title">{i18n.t('audioLab.section.stereo')}</h3>
+        <Row label="audioLab.crossfeed" hint="audioLab.crossfeedHint">
+          <Segmented<CrossfeedLevel>
+            label="audioLab.crossfeed"
+            value={lab.crossfeed}
+            options={[
+              ['off', 'audioLab.crossfeed.off'],
+              ['light', 'audioLab.crossfeed.light'],
+              ['medium', 'audioLab.crossfeed.medium'],
+              ['strong', 'audioLab.crossfeed.strong']
+            ]}
+            onChange={(v) => set({ crossfeed: v })}
+          />
+        </Row>
+        <Row label="audioLab.smartVolume" hint="audioLab.smartVolumeHint">
+          <Switch
+            on={lab.smartVolume}
+            label="audioLab.smartVolume"
+            onChange={(v) => set({ smartVolume: v })}
+          />
+        </Row>
+      </Card>
+      <Card className={lab.enabled ? '' : 'settings-card--muted'}>
         <h3 className="settings-card__title">{i18n.t('audioLab.section.quality')}</h3>
         <Row label="audioLab.clarity" hint="audioLab.clarityHint">
           {slider('clarity', 'audioLab.clarity')}
@@ -481,20 +528,158 @@ function AudioLabTab({ settings }: { settings: Settings }) {
           <Switch on={lab.limiter} label="audioLab.limiter" onChange={(v) => set({ limiter: v })} />
         </Row>
       </Card>
+      <Card className={lab.enabled ? '' : 'settings-card--muted'}>
+        <h3 className="settings-card__title">{i18n.t('audioLab.section.advanced')}</h3>
+        <Row label="audioLab.sampleRate" hint="audioLab.sampleRateHint">
+          <Segmented<SampleRateSetting>
+            label="audioLab.sampleRate"
+            value={lab.sampleRate}
+            options={[
+              ['auto', 'audioLab.sampleRate.auto'],
+              ['44100', 'audioLab.sampleRate.44100'],
+              ['48000', 'audioLab.sampleRate.48000']
+            ]}
+            onChange={(v) => set({ sampleRate: v })}
+          />
+        </Row>
+      </Card>
+      <CompareButton />
       <div className="tweaks__reset">
         <button
           type="button"
           className="pill-button"
           onClick={() => {
             // Ana anahtara dokunmadan yalnızca değerler.
-            const { clarity, air, limiter } = defaultSettings().audioLab
-            update({ audioLab: { clarity, air, limiter } })
+            // Kulaklık profili ve örnekleme hızı da korunur (kullanıcının donanımına bağlı).
+            const { clarity, air, limiter, crossfeed, smartVolume } = defaultSettings().audioLab
+            update({ audioLab: { clarity, air, limiter, crossfeed, smartVolume } })
           }}
         >
           {i18n.t('audioLab.reset')}
         </button>
       </div>
     </>
+  )
+}
+
+/**
+ * Karşılaştır (A/B, 2026-11-30): basılı tutulduğu sürece EQ, kulaklık düzeltmesi ve tüm işlemler kapalı
+ * (fare / dokunma ya da odaktayken Boşluk). Bırakınca, odak kaybolunca veya sekme kapanınca geri gelir.
+ */
+function CompareButton() {
+  const app = useApp()
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    app.setAudioBypass(held)
+  }, [app, held])
+  useEffect(() => () => app.setAudioBypass(false), [app])
+  const release = (): void => setHeld(false)
+  return (
+    <Card>
+      <Row label="audioLab.compare" hint="audioLab.compareHint">
+        <button
+          type="button"
+          className={`pill-button${held ? ' pill-button--primary' : ''}`}
+          aria-pressed={held}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setHeld(true)
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onLostPointerCapture={release}
+          onBlur={release}
+          onKeyDown={(e) => {
+            if (e.key === ' ' && !e.repeat) {
+              e.preventDefault()
+              setHeld(true)
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ') release()
+          }}
+        >
+          {i18n.t('audioLab.compare')}
+        </button>
+      </Row>
+    </Card>
+  )
+}
+
+/**
+ * Kulaklık profili içe aktarma (2026-11-30): AutoEq `ParametricEQ.txt`. Dosya renderer'da File API ile
+ * okunur (IPC yok); içerik güvenilmez dış veridir, `parseParametricEq` sınırlar ve zod ile doğrular.
+ */
+function HeadphoneImport({
+  profile,
+  onChange
+}: {
+  profile: HeadphoneProfile | null
+  onChange: (profile: HeadphoneProfile | null) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<ParseFailure | null>(null)
+  const read = async (file: File): Promise<void> => {
+    if (file.size > MAX_PROFILE_BYTES) {
+      setError('tooLarge')
+      return
+    }
+    const name = file.name.replace(/\s*ParametricEQ\.txt$/i, '').replace(/\.txt$/i, '')
+    const result = parseParametricEq(await file.text(), name)
+    if (result.ok) {
+      setError(null)
+      onChange(result.profile)
+    } else setError(result.reason)
+  }
+  return (
+    <div className="settings-row headphone-import">
+      <div className="settings-row__text">
+        <span className="settings-row__label">
+          {profile?.name || i18n.t('audioLab.headphone.none')}
+        </span>
+        {profile && (
+          <span className="settings-row__hint">
+            {i18n.t('audioLab.headphone.summary', {
+              count: profile.filters.length,
+              preamp: profile.preampDb
+            })}
+          </span>
+        )}
+        {error && (
+          <span className="settings-row__hint headphone-import__error" role="alert">
+            {i18n.format(`audioLab.headphone.error.${error}`)}
+          </span>
+        )}
+      </div>
+      <div className="settings-inline">
+        <input
+          ref={input}
+          type="file"
+          accept=".txt,text/plain"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void read(file).catch(() => setError('format'))
+          }}
+        />
+        <button type="button" className="pill-button" onClick={() => input.current?.click()}>
+          {i18n.t('audioLab.headphone.import')}
+        </button>
+        {profile && (
+          <button
+            type="button"
+            className="pill-button"
+            onClick={() => {
+              setError(null)
+              onChange(null)
+            }}
+          >
+            {i18n.t('audioLab.headphone.remove')}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -561,7 +746,7 @@ function EqualizerTab({ settings }: { settings: Settings }) {
             <EqSlider
               key={hz}
               label={i18n.t('settings.eq.band', { hz: bandLabel(hz) })}
-              caption={bandLabel(hz)}
+              caption={bandCaption(i) ?? ''}
               value={eq.bands[i] ?? 0}
               onCommit={(v) => update(setBand(eq, i, v))}
             />

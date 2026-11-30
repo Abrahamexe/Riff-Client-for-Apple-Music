@@ -27,7 +27,7 @@ describe('yerleşik EQ hazır ayarları (PLAN_v5 P1)', () => {
   })
 
   it.each(BUILTIN_EQ_PRESETS.map((p) => [p.id, p] as const))(
-    '%s: 10 bant, sınır içinde, kırpma payı (en yüksek bant + preamp ≤ 0 dB)',
+    '%s: 31 bant, sınır içinde, kırpma payı (en yüksek bant + preamp ≤ 0 dB)',
     (_id, p) => {
       expect(p.bands).toHaveLength(EQ_BANDS_HZ.length)
       for (const v of [p.preamp, ...p.bands]) expect(Math.abs(v)).toBeLessThanOrEqual(EQ_MAX_DB)
@@ -46,7 +46,7 @@ describe('yerleşik EQ hazır ayarları (PLAN_v5 P1)', () => {
   it('findPreset: yerleşik ve kullanıcının ayarı; bilinmeyen → null', () => {
     const eq = {
       ...defaultSettings().equalizer,
-      customPresets: [{ id: 'benim', name: 'Benim', preamp: -1, bands: Array(10).fill(1) }]
+      customPresets: [{ id: 'benim', name: 'Benim', preamp: -1, bands: Array(31).fill(1) }]
     }
     expect(findPreset(eq, 'bass-boost')).toMatchObject({ preamp: -6 })
     expect(findPreset(eq, 'benim')).toMatchObject({ preamp: -1 })
@@ -139,11 +139,77 @@ describe('Ses Laboratuvarı bölümü (2026-10-30)', () => {
       audioLab: { enabled: true, clarity: 150, air: 40, limiter: false }
     }
     const { settings } = migrateSettings(raw)
-    expect(settings.audioLab).toEqual({ enabled: true, clarity: 35, air: 40, limiter: false })
+    expect(settings.audioLab).toMatchObject({ enabled: true, clarity: 35, air: 40, limiter: false })
     expect(SettingsPatchSchema.safeParse({ audioLab: { air: 101 } }).success).toBe(false)
     expect(SettingsPatchSchema.safeParse({ audioLab: { air: 12.5 } }).success).toBe(false)
     expect(SettingsPatchSchema.safeParse({ audioLab: { enabled: true, air: 0 } }).success).toBe(
       true
     )
+  })
+})
+
+describe('EQ 10 → 31 bant göçü (ayar sürümü 2, 2026-11-30)', () => {
+  const legacy = [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]
+  it('genel eğri, kendi hazır ayarları ve şarkı eşlemeleri korunur', () => {
+    const { settings } = migrateSettings({
+      version: 1,
+      equalizer: {
+        enabled: true,
+        preamp: -3,
+        bands: legacy,
+        presetId: null,
+        customPresets: [{ id: 'mine', name: 'X', preamp: 0, bands: legacy }],
+        songPresets: { '123': 'mine' }
+      }
+    })
+    expect(settings.version).toBe(2)
+    expect(settings.equalizer.enabled).toBe(true)
+    expect(settings.equalizer.preamp).toBe(-3)
+    expect(settings.equalizer.bands).toHaveLength(31)
+    expect(settings.equalizer.bands[0]).toBe(6)
+    expect(settings.equalizer.customPresets[0]!.bands).toHaveLength(31)
+    expect(settings.equalizer.songPresets['123']).toBe('mine')
+  })
+
+  it('yerleşik hazır ayarlar 31 bant; eski 10 bantlık yazımla aynı eğri', () => {
+    expect(findPreset(defaultSettings().equalizer, 'bass-boost')!.bands.slice(0, 3)).toEqual([
+      6, 6, 6
+    ])
+    for (const p of BUILTIN_EQ_PRESETS) expect(p.bands).toHaveLength(31)
+  })
+})
+
+describe('Ses Laboratuvarı 2 ayarları (2026-11-30)', () => {
+  const profile = {
+    name: 'Sony WH-1000XM5',
+    preampDb: -6.2,
+    filters: [{ type: 'peaking', hz: 2448, gainDb: 6.9, q: 2.46 }]
+  }
+
+  it('varsayılanlar kapalı; eski kayıtta yeni alanlar varsayılanla gelir', () => {
+    const lab = defaultSettings().audioLab
+    expect(lab.headphone).toEqual({ enabled: false, profile: null })
+    expect(lab.crossfeed).toBe('off')
+    expect(lab.smartVolume).toBe(false)
+    expect(lab.sampleRate).toBe('auto')
+    const { settings } = migrateSettings({
+      version: 2,
+      audioLab: { enabled: true, clarity: 10, air: 20, limiter: true }
+    })
+    expect(settings.audioLab).toMatchObject({ enabled: true, clarity: 10, crossfeed: 'off' })
+    expect(settings.audioLab.headphone.profile).toBeNull()
+  })
+
+  it('kulaklık profili şemadan geçer; geçersiz profil yaması reddedilir', () => {
+    expect(
+      SettingsPatchSchema.safeParse({ audioLab: { headphone: { enabled: true, profile } } }).success
+    ).toBe(true)
+    const bad = { ...profile, filters: [{ type: 'peaking', hz: 5, gainDb: 1, q: 1 }] }
+    expect(
+      SettingsPatchSchema.safeParse({ audioLab: { headphone: { enabled: true, profile: bad } } })
+        .success
+    ).toBe(false)
+    expect(SettingsPatchSchema.safeParse({ audioLab: { crossfeed: 'huge' } }).success).toBe(false)
+    expect(SettingsPatchSchema.safeParse({ audioLab: { sampleRate: '96000' } }).success).toBe(false)
   })
 })

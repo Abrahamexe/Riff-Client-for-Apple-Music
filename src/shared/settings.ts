@@ -1,15 +1,17 @@
 import { z } from 'zod/mini'
 import type { MessageKey } from './i18n/tr'
+import { EQ_BANDS_HZ, expandLegacyBands } from './eqBands'
+import { HeadphoneProfileSchema } from './headphoneEq'
+
+export { EQ_BANDS_HZ, LEGACY_EQ_BANDS_HZ } from './eqBands'
 
 // Ayarlar (PLAN 3.B3). v1 kapsamı (geliştirici kararı): Apple Music'in (Windows) uygulama ayarlarından
 // MusicKit JS'in desteklediği kadarı + EQ. Eşleme ve desteklenmeyenler: docs/SETTINGS.md.
 // Şema sürümlüdür: kayıtlı veri `migrateSettings` ile güncel sürüme getirilir; bozuk/eksik bölüm
 // varsayılana döner (ayarlar bozulsa da uygulama açılır). Güncellemeler katı şemayla doğrulanır.
 
-export const SETTINGS_VERSION = 1
-
-/** 10 oktav bandı (Hz): bastan tize işitme aralığı (kendi EQ'muz, PLAN_v5 P1; docs/SETTINGS.md). */
-export const EQ_BANDS_HZ = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const
+/** 2 (2026-11-30): EQ 10 → 31 bant (`eqBands.ts`, göç `migrations[1]`). */
+export const SETTINGS_VERSION = 2
 /** Preamp ve bant kazancı sınırı (dB, ±). */
 export const EQ_MAX_DB = 12
 export const FLAT_PRESET_ID = 'flat'
@@ -107,6 +109,8 @@ const TweaksSchema = z.strictObject({
  * açılmadıysa ses yolu MusicKit'inkiyle aynı kalır. Değerler yüzde (0 = o işlem kapalı).
  */
 export const AUDIO_LAB_LIMITS = { clarity: [0, 100], air: [0, 100] } as const
+export const CROSSFEED_LEVELS = ['off', 'light', 'medium', 'strong'] as const
+export const SAMPLE_RATES = ['auto', '44100', '48000'] as const
 const AudioLabSchema = z.strictObject({
   enabled: z.boolean(),
   /** Netlik: orta-tizde harmonik zenginleştirme (%). */
@@ -114,7 +118,19 @@ const AudioLabSchema = z.strictObject({
   /** Hava: 9 kHz üstünde harmonik (%). */
   air: intIn(...AUDIO_LAB_LIMITS.air),
   /** Kırpılma koruması: −1 dBTP öngörülü tepe sınırlayıcı. */
-  limiter: z.boolean()
+  limiter: z.boolean(),
+  // Ses Laboratuvarı 2 (2026-11-30, docs/superpowers/specs/2026-11-30-ses-laboratuvari-2-design.md).
+  /** Kulaklık düzeltmesi: içe aktarılan AutoEq profili (gömülü liste yok). */
+  headphone: z.strictObject({
+    enabled: z.boolean(),
+    profile: z.nullable(HeadphoneProfileSchema)
+  }),
+  /** Kulaklıkta sert stereo ayrımını yumuşatır (BS2B tarzı). */
+  crossfeed: z.enum(CROSSFEED_LEVELS),
+  /** Şarkılar arası ses düzeyi eşitleme (−14 LUFS'a doğru, çalarken öğrenir). */
+  smartVolume: z.boolean(),
+  /** Ses grafiğinin örnekleme hızı; yalnızca uygulama açılırken uygulanır. */
+  sampleRate: z.enum(SAMPLE_RATES)
 })
 
 /**
@@ -166,6 +182,8 @@ export type SettingsPatch = z.infer<typeof SettingsPatchSchema>
 export type EqPreset = z.infer<typeof EqPresetSchema>
 export type EqualizerSettings = Settings['equalizer']
 export type AudioLabSettings = Settings['audioLab']
+export type CrossfeedLevel = (typeof CROSSFEED_LEVELS)[number]
+export type SampleRateSetting = (typeof SAMPLE_RATES)[number]
 export type AppearanceSettings = Settings['appearance']
 export type ThemeMode = (typeof THEME_MODES)[number]
 export type LanguagePreference = (typeof LANGUAGE_PREFERENCES)[number]
@@ -197,7 +215,16 @@ export function defaultSettings(): Settings {
       customPresets: [],
       songPresets: {}
     },
-    audioLab: { enabled: false, clarity: 35, air: 25, limiter: true },
+    audioLab: {
+      enabled: false,
+      clarity: 35,
+      air: 25,
+      limiter: true,
+      headphone: { enabled: false, profile: null },
+      crossfeed: 'off',
+      smartVolume: false,
+      sampleRate: 'auto'
+    },
     // B1: varsayılanlar geliştiricinin onayına sunulur (referans: koyu, arkası hafif seçilen cam).
     appearance: { theme: 'system', rightPanel: 'none' },
     profile: { displayName: '' },
@@ -231,7 +258,7 @@ export interface BuiltinEqPreset extends EqGains {
 /**
  * Yerleşik hazır ayarlar (geliştirici kararı 2026-10-13, PLAN_v5 P1): KENDİ değerlerimiz; Apple'ın
  * hazır ayar adları/değerleri kullanılmaz (yayımlanmamışlardır, taklit edilmez). Bantlar
- * `EQ_BANDS_HZ` sırasıyla. Kural (testli): en yüksek bant + preamp ≤ 0 dB → güçlendirme kırpılmaz;
+ * eski 10 bant (`LEGACY_EQ_BANDS_HZ`) sırasıyla yazılır, 31 banda taşınır (2026-11-30). Kural (testli): en yüksek bant + preamp ≤ 0 dB → güçlendirme kırpılmaz;
  * algılanan ses düzeyi azalabilir, kullanıcı preamp'ı kendisi açabilir.
  */
 export const BUILTIN_EQ_PRESETS: readonly BuiltinEqPreset[] = [
@@ -240,55 +267,55 @@ export const BUILTIN_EQ_PRESETS: readonly BuiltinEqPreset[] = [
     id: 'bass-boost',
     nameKey: 'settings.eq.preset.bassBoost',
     preamp: -6,
-    bands: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]
+    bands: expandLegacyBands([6, 5, 4, 2, 0, 0, 0, 0, 0, 0])
   },
   {
     id: 'bass-cut',
     nameKey: 'settings.eq.preset.bassCut',
     preamp: 0,
-    bands: [-6, -5, -4, -2, 0, 0, 0, 0, 0, 0]
+    bands: expandLegacyBands([-6, -5, -4, -2, 0, 0, 0, 0, 0, 0])
   },
   {
     id: 'treble-boost',
     nameKey: 'settings.eq.preset.trebleBoost',
     preamp: -6,
-    bands: [0, 0, 0, 0, 0, 0, 2, 4, 5, 6]
+    bands: expandLegacyBands([0, 0, 0, 0, 0, 0, 2, 4, 5, 6])
   },
   {
     id: 'treble-cut',
     nameKey: 'settings.eq.preset.trebleCut',
     preamp: 0,
-    bands: [0, 0, 0, 0, 0, 0, -2, -4, -5, -6]
+    bands: expandLegacyBands([0, 0, 0, 0, 0, 0, -2, -4, -5, -6])
   },
   {
     id: 'vocal',
     nameKey: 'settings.eq.preset.vocal',
     preamp: -3,
-    bands: [-2, -2, -1, 0, 2, 3, 3, 2, 0, -1]
+    bands: expandLegacyBands([-2, -2, -1, 0, 2, 3, 3, 2, 0, -1])
   },
   {
     id: 'v-shape',
     nameKey: 'settings.eq.preset.vShape',
     preamp: -4,
-    bands: [4, 3, 1, 0, -1, -2, -1, 1, 3, 4]
+    bands: expandLegacyBands([4, 3, 1, 0, -1, -2, -1, 1, 3, 4])
   },
   {
     id: 'warm',
     nameKey: 'settings.eq.preset.warm',
     preamp: -3,
-    bands: [2, 3, 3, 2, 1, 0, -1, -2, -2, -3]
+    bands: expandLegacyBands([2, 3, 3, 2, 1, 0, -1, -2, -2, -3])
   },
   {
     id: 'bright',
     nameKey: 'settings.eq.preset.bright',
     preamp: -4,
-    bands: [-2, -1, 0, 0, 0, 1, 2, 3, 4, 4]
+    bands: expandLegacyBands([-2, -1, 0, 0, 0, 1, 2, 3, 4, 4])
   },
   {
     id: 'spoken-word',
     nameKey: 'settings.eq.preset.spokenWord',
     preamp: -3,
-    bands: [-6, -4, -2, 0, 2, 3, 3, 2, 0, -2]
+    bands: expandLegacyBands([-6, -4, -2, 0, 2, 3, 3, 2, 0, -2])
   }
 ]
 
@@ -303,8 +330,22 @@ export function findPreset(eq: EqualizerSettings, id: string): EqGains | null {
   )
 }
 
-/** Sürüm geçişleri: `migrations[n]` n → n+1. (v1 tek sürüm; yapı ileriki sürümler için.) */
-const migrations: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {}
+/** Sürüm geçişleri: `migrations[n]` n → n+1. */
+const migrations: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
+  // 1 → 2 (2026-11-30): EQ eğrisi ve kendi hazır ayarları 10 banttan 31 banda (ses aynı kalır).
+  1: (raw) => {
+    const eq = asObject(raw.equalizer)
+    const expand = (v: unknown): unknown =>
+      Array.isArray(v) && v.every((x) => typeof x === 'number') ? expandLegacyBands(v) : v
+    const customPresets = Array.isArray(eq.customPresets)
+      ? eq.customPresets.map((p) => {
+          const preset = asObject(p)
+          return { ...preset, bands: expand(preset.bands) }
+        })
+      : eq.customPresets
+    return { ...raw, equalizer: { ...eq, bands: expand(eq.bands), customPresets } }
+  }
+}
 
 const sections = [
   'general',
