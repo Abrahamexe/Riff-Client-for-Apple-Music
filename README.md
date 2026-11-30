@@ -25,7 +25,10 @@
   </tr>
   <tr>
     <td><img src=".github/assets/light.png" alt="Light theme" /></td>
-    <td><img src=".github/assets/equalizer.png" alt="10-band equalizer with a frequency-response curve" /></td>
+    <td><img src=".github/assets/equalizer.png" alt="31-band equalizer with a frequency-response curve" /></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src=".github/assets/audio-lab.png" alt="Audio Lab: headphone correction, crossfeed, smart volume" /></td>
   </tr>
 </table>
 
@@ -38,11 +41,14 @@ on speed. You sign in with your own Apple ID; everything plays from your own sub
 
 ### Design
 
-A calm, instrument-like interface: near-black (or paper-white) surfaces separated by hairlines, square
-corners everywhere — down to the window itself — Geist and Geist Mono type, and small spaced-out
-labels. Colour comes from the music: the artwork of the playing song tints the accents (active menu
-line, Play buttons, switches, sliders), while the players stay strictly black and white. The app icon is
-a 5 × 5 "sound grid": lit columns draw the sound, the highest peak glows signal orange.
+A calm, instrument-like interface: layered near-black (or paper-white) surfaces — the library sits
+deepest, the content in the middle, the player bar on top — separated by faint hairlines, square
+corners everywhere down to the window itself, Geist and Geist Mono type, and small spaced-out labels.
+Motion is short and quiet: albums open with their cover flying from the card into the page while the
+track list rises into place. Colour comes from the music: the artwork of the playing song tints the
+accents (active menu line, the playing row, Play buttons, switches, focus rings), while the players
+stay strictly black and white. The app icon is a segmented equalizer — five columns of lit bars, the
+tallest one capped in signal orange.
 
 ### Features
 
@@ -56,15 +62,20 @@ a 5 × 5 "sound grid": lit columns draw the sound, the highest peak glows signal
 - **Pinned library and a full-width player bar** — Home, New, Radio, your library and playlists always one
   click away; play controls sit in the exact centre of the window, song info on the left, panels on the
   right (song info, lyrics, Up Next).
-- **Artist pages** — full-bleed artist photo that melts into the page, large thin name, popular songs
-  with a play mark on hover, latest release, albums, singles and more.
+- **Artist pages** — a full-bleed artist photo that softly blurs into the page, a large centred name with
+  the Play button beneath it, popular songs with a play mark on hover, latest release, albums, singles
+  and more.
 - **Full-screen player** — pure black (or white) stage with the artwork and time-synced lyrics; hover the
   artwork and the next two songs slide out as "satellites" you can click to play. Artist-photo mode,
   quality badge, seek almost instantly.
 - **MiniPlayer** — a square, optionally always-on-top artwork window.
 - **Song info** — credits (writers, producers, performers, engineers) and samples from MusicBrainz,
   artist summaries from Wikipedia.
-- **10-band equalizer** with a live frequency-response curve, presets and per-song presets.
+- **31-band equalizer** (1/3 octave) with a live frequency-response curve, presets and per-song presets.
+- **Audio Lab** — headphone correction (import an [AutoEq](https://github.com/jaakkopasanen/AutoEq)
+  `ParametricEQ.txt` for your model), crossfeed for natural stereo on headphones, smart volume
+  (BS.1770 loudness, −14 LUFS), clarity and air enhancers, a true-peak limiter, sample-rate choice and
+  a hold-to-compare A/B button. Everything runs locally in an AudioWorklet and is off by default.
 - **Tweaks** for enthusiasts — motion, lyric timing and size, volume/seek steps, Fast DNS, library
   refresh interval, FPS meter.
 - **Light / dark / system theme** and a **language setting**
@@ -173,11 +184,13 @@ Apple ID'nle giriş yaparsın; her şey kendi aboneliğinden çalar.
 
 ### Tasarım
 
-Bir ölçü aleti kadar sakin bir arayüz: ince çizgilerle ayrılan neredeyse siyah (ya da kâğıt beyazı)
-yüzeyler, pencerenin kendisi dahil her yerde köşeli kenarlar, Geist ve Geist Mono yazı, küçük ve
-aralıklı etiketler. Renk müzikten gelir: çalan şarkının kapağı vurguları renklendirir (etkin menü çizgisi,
-Çal düğmeleri, anahtarlar, kaydırıcılar); oynatıcılar ise yalnızca siyah ve beyazdır. Uygulama ikonu
-5 × 5 bir "ses ızgarası": yanan sütunlar sesi çizer, en yüksek tepe sinyal turuncusu ışır.
+Bir ölçü aleti kadar sakin bir arayüz: katmanlı, neredeyse siyah (ya da kâğıt beyazı) yüzeyler —
+kitaplık en derinde, içerik ortada, oynatıcı şeridi en üstte — soluk ince çizgilerle ayrılır; pencerenin
+kendisi dahil her yerde köşeli kenarlar, Geist ve Geist Mono yazı, küçük ve aralıklı etiketler. Hareketler
+kısa ve sessizdir: albüm açılırken kapak karttan sayfaya uçar, şarkı listesi yerine doğru yükselir. Renk
+müzikten gelir: çalan şarkının kapağı vurguları renklendirir (etkin menü çizgisi, çalan satır, Çal
+düğmeleri, anahtarlar, odak halkası); oynatıcılar ise yalnızca siyah ve beyazdır. Uygulama ikonu
+segmentli bir ekolayzer: beş sütun yanan çubuk, en yükseğinin tepesi sinyal turuncusu.
 
 ### Özellikler
 
@@ -191,15 +204,20 @@ aralıklı etiketler. Renk müzikten gelir: çalan şarkının kapağı vurgular
 - **Sabit kitaplık ve tam genişlikte oynatıcı şeridi** — Ana Sayfa, Yeni, Radyo, arşivin ve çalma listelerin
   hep bir tık uzakta; çalma tuşları pencerenin tam ortasında, şarkı bilgisi solda, paneller sağda
   (şarkı bilgisi, sözler, Sıradaki).
-- **Sanatçı sayfaları** — sayfaya eriyen geniş sanatçı fotoğrafı, ince ve büyük ad, üzerine gelince çal
-  işareti çıkan popüler şarkılar, son çıkan, albümler, single'lar ve dahası.
+- **Sanatçı sayfaları** — bulanıklaşarak sayfaya karışan geniş sanatçı fotoğrafı, ortada büyük ad ve
+  altında Çal düğmesi, üzerine gelince çal işareti çıkan popüler şarkılar, son çıkan, albümler,
+  single'lar ve dahası.
 - **Büyük oynatıcı** — saf siyah (ya da beyaz) sahnede kapak ve zamanlı sözler; imleç kapağa gelince
   sıradaki iki şarkı "uydu" olarak iki yana kayar, basınca çalar. Sanatçı fotoğrafı modu, kalite rozeti,
   neredeyse anında sarma.
 - **MiniPlayer** — kare, istenirse hep üstte kalan kapak penceresi.
 - **Şarkı bilgisi** — MusicBrainz'den krediler (söz/beste, yapım, icracılar, teknik) ve sample'lar,
   Wikipedia'dan sanatçı özeti.
-- **10 bantlı ekolayzır** — canlı frekans yanıtı eğrisi, hazır ayarlar ve şarkıya özel ayar.
+- **31 bantlı ekolayzır** (1/3 oktav) — canlı frekans yanıtı eğrisi, hazır ayarlar ve şarkıya özel ayar.
+- **Ses Laboratuvarı** — kulaklık düzeltmesi (kulaklığın için [AutoEq](https://github.com/jaakkopasanen/AutoEq)
+  `ParametricEQ.txt` dosyasını içe aktar), kulaklıkta doğal stereo için crossfeed, akıllı ses düzeyi
+  (BS.1770 gürlük, −14 LUFS), Netlik ve Hava, true-peak sınırlayıcı, örnekleme hızı seçimi ve basılı
+  tutunca karşılaştıran A/B düğmesi. Hepsi bilgisayarında AudioWorklet içinde çalışır, varsayılan kapalıdır.
 - **İnce Ayar** — animasyon, söz zamanlaması ve boyutu, ses/sarma adımı, Hızlı DNS, arşiv yenileme
   aralığı, FPS göstergesi.
 - **Açık / koyu / sistem teması** ve **dil ayarı** (Ayarlar → Genel: Sistem, Türkçe
